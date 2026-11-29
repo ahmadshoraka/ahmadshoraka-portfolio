@@ -53,21 +53,25 @@ const NAV = [
 export function AppShell({
   children,
   title,
+  variant = "default",
 }: {
   children: ReactNode;
   title?: string;
+  variant?: "default" | "chat";
 }) {
   const pathname = usePathname();
+  const frameClass = variant === "chat" ? "app-frame chat-mode" : "app-frame";
+  const mainClass = variant === "chat" ? "page-main chat-mode" : "page-main";
 
   return (
-    <div className="app-frame">
+    <div className={frameClass}>
       <header className="topbar">
         <Link href="/today" className="brand-mark" aria-label="ورود — صفحه امروز">
           ورود
         </Link>
         {title ? <p className="topbar-title">{title}</p> : <span />}
       </header>
-      <main className="page-main">{children}</main>
+      <main className={mainClass}>{children}</main>
       <nav className="bottom-nav" aria-label="ناوبری اصلی">
         {NAV.map((item) => {
           const active = pathname === item.href;

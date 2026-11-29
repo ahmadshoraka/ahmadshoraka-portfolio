@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { useVorood } from "@/components/vorood-provider";
 
+const QUICK = ["شام چی بخورم؟", "هدف کالری‌ام چقدر است؟", "پروتئین چی؟"] as const;
+
 export default function ChatPage() {
   const router = useRouter();
   const {
@@ -17,30 +19,47 @@ export default function ChatPage() {
   } = useVorood();
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const logRef = useRef<HTMLDivElement>(null);
+  const [attachmentName, setAttachmentName] = useState<string | null>(null);
+  const [voiceHint, setVoiceHint] = useState("");
+  const endRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
   }, [ready, profile, router]);
 
   useEffect(() => {
-    const el = logRef.current;
-    if (!el) return;
-    el.scrollTop = el.scrollHeight;
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [chat, loading]);
 
+  function autoGrow() {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }
+
   async function send(text: string) {
-    if (!profile || !text.trim() || loading) return;
-    const content = text.trim();
+    if (!profile || loading) return;
+    const trimmed = text.trim();
+    const payload = attachmentName
+      ? `${trimmed}${trimmed ? "\n" : ""}📎 ${attachmentName}`
+      : trimmed;
+    if (!payload) return;
+
     setMessage("");
-    appendChat("user", content);
+    setAttachmentName(null);
+    setVoiceHint("");
+    if (inputRef.current) inputRef.current.style.height = "auto";
+    appendChat("user", payload);
     setLoading(true);
     try {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: content,
+          message: payload,
           remainingCalories,
           eatenCalories,
           profile: {
@@ -66,66 +85,169 @@ export default function ChatPage() {
     }
   }
 
+  function onPickFile(file: File | undefined) {
+    if (!file) return;
+    setAttachmentName(file.name);
+    setVoiceHint("");
+  }
+
+  function onVoiceTap() {
+    if (message.trim() || attachmentName) {
+      void send(message);
+      return;
+    }
+    setVoiceHint("ضبط صوت به‌زودی فعال می‌شود — فعلاً متن بفرست.");
+  }
+
   if (!ready || !profile) {
     return <div className="loading-screen">در حال آماده‌سازی دستیار…</div>;
   }
 
-  return (
-    <AppShell title="دستیار تغذیه">
-      <section className="panel stack-gap">
-        <p className="muted" style={{ margin: 0 }}>
-          فقط درباره ورودی غذا و کالری حرف می‌زنیم — جایگزین پزشک نیست.
-        </p>
-        <div className="chat-log" aria-live="polite" ref={logRef}>
-          {chat.length === 0 ? (
-            <div className="bubble assistant">
-              سلام {profile.name}. بپرس مثلاً: «شام با کالری مانده چی بخورم؟»
-            </div>
-          ) : (
-            chat.map((m) => (
-              <div key={m.id} className={`bubble ${m.role}`}>
-                {m.content}
-              </div>
-            ))
-          )}
-          {loading ? <div className="bubble assistant muted">در حال فکر…</div> : null}
-        </div>
+  const canSend = Boolean(message.trim() || attachmentName);
 
-        <div className="chip-row">
-          {["شام چی بخورم؟", "هدف کالری‌ام چقدر است؟", "پروتئین چی؟"].map((q) => (
+  return (
+    <AppShell title="دستیار تغذیه" variant="chat">
+      <div className="chat-thread" aria-live="polite">
+        <p className="chat-disclaimer">
+          فقط درباره ورودی غذا و کالری — جایگزین پزشک نیست.
+        </p>
+
+        {chat.length === 0 ? (
+          <div className="bubble assistant">
+            سلام {profile.name}. مثل یک گفتگوی واقعی بپرس؛ مثلاً شام با کالری مانده.
+          </div>
+        ) : (
+          chat.map((m) => (
+            <div key={m.id} className={`bubble ${m.role}`}>
+              {m.content}
+            </div>
+          ))
+        )}
+        {loading ? <div className="bubble assistant muted">در حال فکر…</div> : null}
+        <div ref={endRef} />
+      </div>
+
+      <div className="chat-suggestions">
+        {QUICK.map((q) => (
+          <button
+            key={q}
+            type="button"
+            className="chip"
+            disabled={loading}
+            onClick={() => void send(q)}
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+
+      <div className="chat-composer-dock">
+        {attachmentName ? (
+          <div className="chat-attach-chip">
+            <span>📎 {attachmentName}</span>
             <button
-              key={q}
               type="button"
-              className="chip"
-              disabled={loading}
-              onClick={() => void send(q)}
+              className="danger-text"
+              aria-label="حذف پیوست"
+              onClick={() => setAttachmentName(null)}
             >
-              {q}
+              ×
             </button>
-          ))}
-        </div>
+          </div>
+        ) : null}
+        {voiceHint ? <p className="chat-voice-hint">{voiceHint}</p> : null}
 
         <form
+          className="chat-composer"
           onSubmit={(e) => {
             e.preventDefault();
             void send(message);
           }}
-          className="stack-gap"
         >
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="msg">پیام تو</label>
-            <textarea
-              id="msg"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="درباره وعده، کالری مانده، یا جایگزینی غذا بپرس"
-            />
-          </div>
-          <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-            ارسال
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*,.pdf,.txt"
+            className="sr-only"
+            onChange={(e) => onPickFile(e.target.files?.[0])}
+          />
+          <button
+            type="button"
+            className="composer-icon-btn"
+            aria-label="پیوست فایل"
+            disabled={loading}
+            onClick={() => fileRef.current?.click()}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path
+                d="M8 12.5 14.5 6a3.2 3.2 0 1 1 4.5 4.5L9.8 19.7a4.6 4.6 0 0 1-6.5-6.5L13 3.5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+
+          <textarea
+            ref={inputRef}
+            id="msg"
+            rows={1}
+            value={message}
+            disabled={loading}
+            placeholder="پیام…"
+            aria-label="پیام"
+            onChange={(e) => {
+              setMessage(e.target.value);
+              autoGrow();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send(message);
+              }
+            }}
+          />
+
+          <button
+            type={canSend ? "submit" : "button"}
+            className={canSend ? "composer-send-btn" : "composer-icon-btn"}
+            aria-label={canSend ? "ارسال" : "پیام صوتی"}
+            disabled={loading}
+            onClick={canSend ? undefined : onVoiceTap}
+          >
+            {canSend ? (
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path
+                  d="M20 12H8M12 6l-6 6 6 6"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+                <rect
+                  x="9"
+                  y="3.5"
+                  width="6"
+                  height="11"
+                  rx="3"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
+                <path
+                  d="M6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            )}
           </button>
         </form>
-      </section>
+      </div>
     </AppShell>
   );
 }

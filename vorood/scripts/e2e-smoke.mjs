@@ -73,6 +73,19 @@ const aiOk = (await page.locator(".list-item").count()) > 0;
 
 await nav().getByRole("link", { name: "دستیار" }).click();
 await page.waitForURL("**/chat");
+const composer = page.locator(".chat-composer-dock");
+await composer.waitFor({ timeout: 5000 });
+const composerBox = await composer.boundingBox();
+const viewport = page.viewportSize();
+if (!composerBox || !viewport || composerBox.y > viewport.height) {
+  console.error("FAIL: composer not visible in viewport", composerBox, viewport);
+  process.exit(1);
+}
+const nestedScroll = await page.locator(".chat-log").count();
+if (nestedScroll !== 0) {
+  console.error("FAIL: nested chat-log scroll container still present");
+  process.exit(1);
+}
 await page.getByRole("button", { name: "شام چی بخورم؟" }).click();
 await page.locator(".bubble.user").filter({ hasText: "شام چی بخورم؟" }).waitFor({ timeout: 5000 });
 await page
