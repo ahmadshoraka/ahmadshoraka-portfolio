@@ -57,11 +57,13 @@ export function AppShell({
 }: {
   children: ReactNode;
   title?: string;
-  variant?: "default" | "chat";
+  variant?: "default" | "chat" | "log";
 }) {
   const pathname = usePathname();
-  const frameClass = variant === "chat" ? "app-frame chat-mode" : "app-frame";
-  const mainClass = variant === "chat" ? "page-main chat-mode" : "page-main";
+  const modeClass =
+    variant === "chat" ? "chat-mode" : variant === "log" ? "log-mode" : "";
+  const frameClass = modeClass ? `app-frame ${modeClass}` : "app-frame";
+  const mainClass = modeClass ? `page-main ${modeClass}` : "page-main";
 
   return (
     <div className={frameClass}>

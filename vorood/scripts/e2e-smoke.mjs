@@ -54,6 +54,41 @@ if (!headerBox || headerBox.width < 380) {
 
 await nav().getByRole("link", { name: "ثبت غذا" }).click();
 await page.waitForURL("**/log");
+
+// #21: info + search stay put; only the food list scrolls
+const searchBox = page.locator("#q");
+await searchBox.waitFor({ timeout: 5000 });
+const beforeScroll = await page.evaluate(() => {
+  const sticky = document.querySelector(".log-sticky");
+  const scroll = document.querySelector(".log-scroll");
+  const search = document.querySelector("#q");
+  if (!sticky || !scroll || !search) return null;
+  scroll.scrollTop = scroll.scrollHeight;
+  const sr = search.getBoundingClientRect();
+  return {
+    searchTop: Math.round(sr.top),
+    searchVisible: sr.top >= 0 && sr.bottom <= window.innerHeight,
+    scrollTop: scroll.scrollTop,
+    canScroll: scroll.scrollHeight > scroll.clientHeight + 4,
+    bodyOverflow: document.documentElement.scrollHeight - window.innerHeight,
+    frameHeight: Math.round(
+      document.querySelector(".app-frame.log-mode")?.getBoundingClientRect().height ?? 0,
+    ),
+    viewportHeight: window.innerHeight,
+  };
+});
+if (
+  !beforeScroll ||
+  !beforeScroll.searchVisible ||
+  !beforeScroll.canScroll ||
+  beforeScroll.bodyOverflow > 4 ||
+  Math.abs(beforeScroll.frameHeight - beforeScroll.viewportHeight) > 4
+) {
+  console.error("FAIL: /log sticky search / list scroll layout", beforeScroll);
+  process.exit(1);
+}
+await page.screenshot({ path: path.join(outDir, "vorood-e2e-log-sticky.png") });
+
 const eggRow = page.locator(".list-item").filter({ hasText: "تخم‌مرغ" });
 await eggRow.getByRole("button", { name: "افزودن" }).click();
 await page.waitForURL("**/today");
@@ -68,7 +103,7 @@ await page.waitForURL("**/log");
 await page.getByRole("tab", { name: "پیشنهاد AI" }).click();
 await page.getByText("تازه‌سازی پیشنهادها").waitFor({ timeout: 10000 });
 await page.locator(".list-item").first().waitFor({ timeout: 10000 });
-await page.screenshot({ path: path.join(outDir, "vorood-e2e-ai.png"), fullPage: true });
+await page.screenshot({ path: path.join(outDir, "vorood-e2e-ai.png") });
 const aiOk = (await page.locator(".list-item").count()) > 0;
 
 await nav().getByRole("link", { name: "دستیار" }).click();
@@ -117,6 +152,7 @@ const result = {
   ageAfterClear,
   headerWidth: headerBox.width,
   eatenText,
+  logSticky: beforeScroll,
   aiOk,
   assistantBubbles: bubbles,
   chatFit,

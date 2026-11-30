@@ -41,6 +41,7 @@ export default function LogPage() {
   }, [ready, profile, router]);
 
   const foods = useMemo(() => searchFoods(query), [query]);
+  const catalogItems = query ? foods : FOOD_CATALOG;
 
   async function loadAiSuggestions() {
     if (!profile) return;
@@ -80,35 +81,35 @@ export default function LogPage() {
   const overBudget = remainingCalories < 0;
 
   return (
-    <AppShell title="ثبت غذا">
-      <section className="panel">
-        <p className={overBudget ? "budget-note warn" : "muted"} style={{ marginTop: 0 }}>
-          {overBudget
-            ? `${formatNumberFa(Math.abs(remainingCalories))} کالری بیش از هدف`
-            : `مانده امروز: ${formatNumberFa(remainingCalories)} کالری`}
-        </p>
-        <div className="tabs" role="tablist">
-          {(
-            [
-              ["catalog", "کاتالوگ"],
-              ["manual", "دستی"],
-              ["ai", "پیشنهاد AI"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              className={tab === id ? "tab active" : "tab"}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+    <AppShell title="ثبت غذا" variant="log">
+      <section className="panel log-panel">
+        <div className="log-sticky">
+          <p className={overBudget ? "budget-note warn" : "muted"} style={{ marginTop: 0 }}>
+            {overBudget
+              ? `${formatNumberFa(Math.abs(remainingCalories))} کالری بیش از هدف`
+              : `مانده امروز: ${formatNumberFa(remainingCalories)} کالری`}
+          </p>
+          <div className="tabs" role="tablist">
+            {(
+              [
+                ["catalog", "کاتالوگ"],
+                ["manual", "دستی"],
+                ["ai", "پیشنهاد AI"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                className={tab === id ? "tab active" : "tab"}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
 
-        {tab === "catalog" ? (
-          <div className="stack-gap">
+          {tab === "catalog" ? (
             <div className="field" style={{ marginBottom: 0 }}>
               <label htmlFor="q">جستجو در غذاهای آماده</label>
               <input
@@ -118,15 +119,38 @@ export default function LogPage() {
                 placeholder="مثلاً قیمه، نان، تخم‌مرغ"
               />
             </div>
+          ) : null}
+
+          {tab === "ai" ? (
+            <div className="stack-gap log-ai-controls">
+              <p className="muted" style={{ margin: 0 }}>
+                پیشنهاد بر اساس کالری مانده و سطح تو.
+              </p>
+              <button
+                type="button"
+                className="btn btn-ghost btn-block"
+                onClick={() => void loadAiSuggestions()}
+                disabled={aiLoading}
+              >
+                {aiLoading ? "در حال پیشنهاد…" : "تازه‌سازی پیشنهادها"}
+              </button>
+              {error ? <p className="budget-note warn">{error}</p> : null}
+              {aiSummary ? <p className="muted">{aiSummary}</p> : null}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="log-scroll">
+          {tab === "catalog" ? (
             <div className="list">
-              {(query ? foods : FOOD_CATALOG).length === 0 ? (
+              {catalogItems.length === 0 ? (
                 <div className="empty-state">
                   <div className="empty-orb" aria-hidden />
                   <h3>چیزی پیدا نشد</h3>
                   <p className="muted">عبارت دیگری امتحان کن یا از ثبت دستی استفاده کن.</p>
                 </div>
               ) : (
-                (query ? foods : FOOD_CATALOG).map((f) => (
+                catalogItems.map((f) => (
                   <div key={f.id} className="list-item">
                     <div>
                       <div className="item-title">{f.nameFa}</div>
@@ -155,102 +179,87 @@ export default function LogPage() {
                 ))
               )}
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {tab === "manual" ? (
-          <form
-            className="stack-gap"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!manualName.trim()) return;
-              addEntry({
-                name: manualName.trim(),
-                calories: numberOr(manualCal, 0),
-                proteinG: numberOr(manualP, 0),
-                carbG: numberOr(manualC, 0),
-                fatG: numberOr(manualF, 0),
-                source: "manual",
-              });
-              router.push("/today");
-            }}
-          >
-            <div className="field">
-              <label htmlFor="mname">نام غذا</label>
-              <input
-                id="mname"
-                value={manualName}
-                onChange={(e) => setManualName(e.target.value)}
-                placeholder="غذای خانگی یا بیرون"
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="mcal">کالری</label>
-              <NumberInput
-                id="mcal"
-                min={0}
-                value={manualCal}
-                onChange={setManualCal}
-                inputMode="numeric"
-                required
-              />
-            </div>
-            {profile.level !== "beginner" ? (
-              <>
-                <div className="field">
-                  <label htmlFor="mp">پروتئین (g)</label>
-                  <NumberInput
-                    id="mp"
-                    min={0}
-                    value={manualP}
-                    onChange={setManualP}
-                    inputMode="numeric"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="mc">کربوهیدرات (g)</label>
-                  <NumberInput
-                    id="mc"
-                    min={0}
-                    value={manualC}
-                    onChange={setManualC}
-                    inputMode="numeric"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="mf">چربی (g)</label>
-                  <NumberInput
-                    id="mf"
-                    min={0}
-                    value={manualF}
-                    onChange={setManualF}
-                    inputMode="numeric"
-                  />
-                </div>
-              </>
-            ) : null}
-            <button type="submit" className="btn btn-primary btn-block">
-              ثبت دستی
-            </button>
-          </form>
-        ) : null}
-
-        {tab === "ai" ? (
-          <div className="stack-gap">
-            <p className="muted" style={{ margin: 0 }}>
-              پیشنهاد بر اساس کالری مانده و سطح تو.
-            </p>
-            <button
-              type="button"
-              className="btn btn-ghost btn-block"
-              onClick={() => void loadAiSuggestions()}
-              disabled={aiLoading}
+          {tab === "manual" ? (
+            <form
+              className="stack-gap"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!manualName.trim()) return;
+                addEntry({
+                  name: manualName.trim(),
+                  calories: numberOr(manualCal, 0),
+                  proteinG: numberOr(manualP, 0),
+                  carbG: numberOr(manualC, 0),
+                  fatG: numberOr(manualF, 0),
+                  source: "manual",
+                });
+                router.push("/today");
+              }}
             >
-              {aiLoading ? "در حال پیشنهاد…" : "تازه‌سازی پیشنهادها"}
-            </button>
-            {error ? <p className="budget-note warn">{error}</p> : null}
-            {aiSummary ? <p className="muted">{aiSummary}</p> : null}
+              <div className="field">
+                <label htmlFor="mname">نام غذا</label>
+                <input
+                  id="mname"
+                  value={manualName}
+                  onChange={(e) => setManualName(e.target.value)}
+                  placeholder="غذای خانگی یا بیرون"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="mcal">کالری</label>
+                <NumberInput
+                  id="mcal"
+                  min={0}
+                  value={manualCal}
+                  onChange={setManualCal}
+                  inputMode="numeric"
+                  required
+                />
+              </div>
+              {profile.level !== "beginner" ? (
+                <>
+                  <div className="field">
+                    <label htmlFor="mp">پروتئین (g)</label>
+                    <NumberInput
+                      id="mp"
+                      min={0}
+                      value={manualP}
+                      onChange={setManualP}
+                      inputMode="numeric"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="mc">کربوهیدرات (g)</label>
+                    <NumberInput
+                      id="mc"
+                      min={0}
+                      value={manualC}
+                      onChange={setManualC}
+                      inputMode="numeric"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="mf">چربی (g)</label>
+                    <NumberInput
+                      id="mf"
+                      min={0}
+                      value={manualF}
+                      onChange={setManualF}
+                      inputMode="numeric"
+                    />
+                  </div>
+                </>
+              ) : null}
+              <button type="submit" className="btn btn-primary btn-block">
+                ثبت دستی
+              </button>
+            </form>
+          ) : null}
+
+          {tab === "ai" ? (
             <div className="list">
               {aiItems.length === 0 && !aiLoading ? (
                 <div className="empty-state">
@@ -289,8 +298,8 @@ export default function LogPage() {
                 ))
               )}
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </section>
     </AppShell>
   );
