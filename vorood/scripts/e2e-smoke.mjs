@@ -148,6 +148,36 @@ const chatFit = await page.evaluate(() => {
   };
 });
 
+// #20: desktop content should span the viewport, not a 480px phone column
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.goto("http://127.0.0.1:3000/today", { waitUntil: "networkidle" });
+const desktopToday = await page.evaluate(() => {
+  const frame = document.querySelector(".app-frame");
+  const nav = document.querySelector("nav.bottom-nav");
+  if (!frame || !nav) return null;
+  const fr = frame.getBoundingClientRect();
+  const nr = nav.getBoundingClientRect();
+  return {
+    frameWidth: Math.round(fr.width),
+    navWidth: Math.round(nr.width),
+    viewportWidth: window.innerWidth,
+  };
+});
+await page.screenshot({ path: path.join(outDir, "vorood-desktop-today.png") });
+await page.goto("http://127.0.0.1:3000/log", { waitUntil: "networkidle" });
+const desktopLog = await page.evaluate(() => {
+  const frame = document.querySelector(".app-frame");
+  const list = document.querySelector(".log-scroll .list");
+  if (!frame || !list) return null;
+  const styles = getComputedStyle(list);
+  return {
+    frameWidth: Math.round(frame.getBoundingClientRect().width),
+    listColumns: styles.gridTemplateColumns.split(" ").filter(Boolean).length,
+    viewportWidth: window.innerWidth,
+  };
+});
+await page.screenshot({ path: path.join(outDir, "vorood-desktop-log.png") });
+
 const result = {
   ageAfterClear,
   headerWidth: headerBox.width,
@@ -156,6 +186,8 @@ const result = {
   aiOk,
   assistantBubbles: bubbles,
   chatFit,
+  desktopToday,
+  desktopLog,
   pageErrors: errors,
 };
 console.log(JSON.stringify(result, null, 2));
@@ -165,6 +197,17 @@ if (!eatenText.includes("۷۸") && !eatenText.includes("78")) {
 }
 if (!aiOk || bubbles < 1) {
   console.error("FAIL: AI or chat incomplete");
+  process.exit(1);
+}
+if (
+  !desktopToday ||
+  desktopToday.frameWidth < 1100 ||
+  desktopToday.navWidth < 1100 ||
+  !desktopLog ||
+  desktopLog.frameWidth < 1100 ||
+  desktopLog.listColumns < 2
+) {
+  console.error("FAIL: desktop full-width layout", { desktopToday, desktopLog });
   process.exit(1);
 }
 if (errors.length) {
