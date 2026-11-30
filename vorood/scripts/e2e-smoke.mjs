@@ -77,8 +77,13 @@ const composer = page.locator(".chat-composer-dock");
 await composer.waitFor({ timeout: 5000 });
 const composerBox = await composer.boundingBox();
 const viewport = page.viewportSize();
-if (!composerBox || !viewport || composerBox.y > viewport.height) {
-  console.error("FAIL: composer not visible in viewport", composerBox, viewport);
+if (!composerBox || !viewport || composerBox.y + composerBox.height > viewport.height + 2) {
+  console.error("FAIL: composer not fully visible in viewport", composerBox, viewport);
+  process.exit(1);
+}
+const frameBox = await page.locator(".app-frame.chat-mode").boundingBox();
+if (!frameBox || !viewport || Math.abs(frameBox.height - viewport.height) > 4) {
+  console.error("FAIL: chat frame height does not match viewport", frameBox, viewport);
   process.exit(1);
 }
 const nestedScroll = await page.locator(".chat-log").count();
@@ -92,8 +97,21 @@ await page
   .locator(".bubble.assistant")
   .filter({ hasText: "کالری" })
   .waitFor({ timeout: 10000 });
-await page.screenshot({ path: path.join(outDir, "vorood-e2e-chat.png"), fullPage: true });
+await page.screenshot({ path: path.join(outDir, "vorood-e2e-chat.png") });
 const bubbles = await page.locator(".bubble.assistant").count();
+const chatFit = await page.evaluate(() => {
+  const frame = document.querySelector(".app-frame.chat-mode");
+  const composer = document.querySelector(".chat-composer-dock");
+  if (!frame || !composer) return null;
+  const fr = frame.getBoundingClientRect();
+  const cr = composer.getBoundingClientRect();
+  return {
+    frameHeight: Math.round(fr.height),
+    viewportHeight: window.innerHeight,
+    composerBottom: Math.round(cr.bottom),
+    bodyOverflow: document.documentElement.scrollHeight - window.innerHeight,
+  };
+});
 
 const result = {
   ageAfterClear,
@@ -101,6 +119,7 @@ const result = {
   eatenText,
   aiOk,
   assistantBubbles: bubbles,
+  chatFit,
   pageErrors: errors,
 };
 console.log(JSON.stringify(result, null, 2));

@@ -127,21 +127,21 @@ export default function ChatPage() {
         <div ref={endRef} />
       </div>
 
-      <div className="chat-suggestions">
-        {QUICK.map((q) => (
-          <button
-            key={q}
-            type="button"
-            className="chip"
-            disabled={loading}
-            onClick={() => void send(q)}
-          >
-            {q}
-          </button>
-        ))}
-      </div>
-
       <div className="chat-composer-dock">
+        <div className="chat-suggestions">
+          {QUICK.map((q) => (
+            <button
+              key={q}
+              type="button"
+              className="chip"
+              disabled={loading}
+              onClick={() => void send(q)}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+
         {attachmentName ? (
           <div className="chat-attach-chip">
             <span>📎 {attachmentName}</span>
