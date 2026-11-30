@@ -578,6 +578,44 @@ textarea {
   padding-bottom: 0.35rem;
 }
 
+/* #22: hide scrollbar gutters on mobile; scrolling still works. */
+@media (max-width: 899px) {
+  html {
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+
+  body {
+    overflow-x: hidden;
+    -ms-overflow-style: none;
+  }
+
+  .log-scroll,
+  .chat-thread,
+  .chat-suggestions,
+  .app-frame,
+  .page-main {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .log-scroll::-webkit-scrollbar,
+  .chat-thread::-webkit-scrollbar,
+  .chat-suggestions::-webkit-scrollbar,
+  .app-frame::-webkit-scrollbar,
+  .page-main::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+}
+
 .chat-disclaimer {
   margin: 0;
   font-size: 0.8rem;

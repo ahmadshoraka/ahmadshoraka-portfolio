@@ -89,6 +89,21 @@ if (
 }
 await page.screenshot({ path: path.join(outDir, "vorood-e2e-log-sticky.png") });
 
+// #22: mobile scrollbars should be visually hidden (scroll still works)
+const mobileScrollbars = await page.evaluate(() => {
+  const log = document.querySelector(".log-scroll");
+  if (!log) return null;
+  const style = getComputedStyle(log);
+  return {
+    scrollbarWidth: style.scrollbarWidth,
+    canScroll: log.scrollHeight > log.clientHeight + 4,
+  };
+});
+if (!mobileScrollbars?.canScroll || mobileScrollbars.scrollbarWidth !== "none") {
+  console.error("FAIL: /log mobile scrollbar should be hidden", mobileScrollbars);
+  process.exit(1);
+}
+
 const eggRow = page.locator(".list-item").filter({ hasText: "تخم‌مرغ" });
 await eggRow.getByRole("button", { name: "افزودن" }).click();
 await page.waitForURL("**/today");
@@ -134,6 +149,23 @@ await page
   .waitFor({ timeout: 10000 });
 await page.screenshot({ path: path.join(outDir, "vorood-e2e-chat.png") });
 const bubbles = await page.locator(".bubble.assistant").count();
+const chatScrollbars = await page.evaluate(() => {
+  const suggestions = document.querySelector(".chat-suggestions");
+  const thread = document.querySelector(".chat-thread");
+  if (!suggestions || !thread) return null;
+  return {
+    suggestionsScrollbar: getComputedStyle(suggestions).scrollbarWidth,
+    threadScrollbar: getComputedStyle(thread).scrollbarWidth,
+  };
+});
+if (
+  !chatScrollbars ||
+  chatScrollbars.suggestionsScrollbar !== "none" ||
+  chatScrollbars.threadScrollbar !== "none"
+) {
+  console.error("FAIL: /chat mobile scrollbars should be hidden", chatScrollbars);
+  process.exit(1);
+}
 const chatFit = await page.evaluate(() => {
   const frame = document.querySelector(".app-frame.chat-mode");
   const composer = document.querySelector(".chat-composer-dock");
@@ -178,16 +210,27 @@ const desktopLog = await page.evaluate(() => {
 });
 await page.screenshot({ path: path.join(outDir, "vorood-desktop-log.png") });
 
+// #22 desktop: scrollbars may remain visible (do not force-hide)
+await page.goto("http://127.0.0.1:3000/log", { waitUntil: "networkidle" });
+const desktopScrollbar = await page.evaluate(() => {
+  const log = document.querySelector(".log-scroll");
+  if (!log) return null;
+  return getComputedStyle(log).scrollbarWidth;
+});
+
 const result = {
   ageAfterClear,
   headerWidth: headerBox.width,
   eatenText,
   logSticky: beforeScroll,
+  mobileScrollbars,
+  chatScrollbars,
   aiOk,
   assistantBubbles: bubbles,
   chatFit,
   desktopToday,
   desktopLog,
+  desktopScrollbar,
   pageErrors: errors,
 };
 console.log(JSON.stringify(result, null, 2));
@@ -208,6 +251,10 @@ if (
   desktopLog.listColumns < 2
 ) {
   console.error("FAIL: desktop full-width layout", { desktopToday, desktopLog });
+  process.exit(1);
+}
+if (desktopScrollbar === "none") {
+  console.error("FAIL: desktop scrollbar should not be force-hidden", desktopScrollbar);
   process.exit(1);
 }
 if (errors.length) {
