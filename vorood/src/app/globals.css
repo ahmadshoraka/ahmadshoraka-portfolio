@@ -115,6 +115,13 @@ textarea {
   animation: rise 420ms ease both;
 }
 
+/* Keep vertical section spacing on mobile after #20 wrapped today panels. */
+.today-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
 .bottom-nav {
   position: fixed;
   bottom: 0;

@@ -52,6 +52,27 @@ if (!headerBox || headerBox.width < 380) {
   process.exit(1);
 }
 
+// #23: today sections must have vertical gap on mobile
+const todayGaps = await page.evaluate(() => {
+  const layout = document.querySelector(".today-layout");
+  if (!layout) return null;
+  const style = getComputedStyle(layout);
+  const children = [...layout.children];
+  if (children.length < 2) return { gap: style.gap, childCount: children.length };
+  const a = children[0].getBoundingClientRect();
+  const b = children[1].getBoundingClientRect();
+  return {
+    gap: style.gap,
+    spaceBetween: Math.round(b.top - a.bottom),
+    childCount: children.length,
+  };
+});
+if (!todayGaps || todayGaps.spaceBetween < 12) {
+  console.error("FAIL: /today mobile section spacing too tight", todayGaps);
+  process.exit(1);
+}
+await page.screenshot({ path: path.join(outDir, "vorood-today-section-gaps.png") });
+
 await nav().getByRole("link", { name: "ثبت غذا" }).click();
 await page.waitForURL("**/log");
 
@@ -221,6 +242,7 @@ const desktopScrollbar = await page.evaluate(() => {
 const result = {
   ageAfterClear,
   headerWidth: headerBox.width,
+  todayGaps,
   eatenText,
   logSticky: beforeScroll,
   mobileScrollbars,
