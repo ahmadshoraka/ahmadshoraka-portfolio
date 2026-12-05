@@ -16,6 +16,7 @@ function levelLabel(level: string): string {
 function sourceLabel(source: string): string {
   if (source === "manual") return "دستی";
   if (source === "catalog") return "کاتالوگ";
+  if (source === "ingredients") return "مواد";
   return "AI";
 }
 

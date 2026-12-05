@@ -8,7 +8,7 @@ import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
 import { FOOD_CATALOG, searchFoods } from "@/lib/foods/seed-ir";
 
-type Tab = "catalog" | "manual" | "ai";
+type Tab = "catalog" | "manual" | "ingredients" | "ai";
 
 type AiSuggestion = {
   id: string;
@@ -19,6 +19,14 @@ type AiSuggestion = {
   fatG: number;
   servingLabel: string;
   reason: string;
+};
+
+type IngredientLineView = {
+  raw: string;
+  matched: boolean;
+  name: string;
+  assumption: string;
+  calories: number;
 };
 
 export default function LogPage() {
@@ -35,6 +43,16 @@ export default function LogPage() {
   const [aiSummary, setAiSummary] = useState("");
   const [aiItems, setAiItems] = useState<AiSuggestion[]>([]);
   const [error, setError] = useState("");
+  const [ingredientsText, setIngredientsText] = useState("");
+  const [ingredientsName, setIngredientsName] = useState("");
+  const [ingredientsLoading, setIngredientsLoading] = useState(false);
+  const [ingredientLines, setIngredientLines] = useState<IngredientLineView[]>([]);
+  const [estName, setEstName] = useState("");
+  const [estCal, setEstCal] = useState<NumberValue>("");
+  const [estP, setEstP] = useState<NumberValue>("");
+  const [estC, setEstC] = useState<NumberValue>("");
+  const [estF, setEstF] = useState<NumberValue>("");
+  const [hasEstimate, setHasEstimate] = useState(false);
 
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
@@ -74,11 +92,66 @@ export default function LogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, profile]);
 
+  async function estimateIngredients() {
+    if (!ingredientsText.trim()) {
+      setError("حداقل یک ماده بنویس.");
+      return;
+    }
+    setIngredientsLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/ai/ingredients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: ingredientsText,
+          mealName: ingredientsName.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "failed");
+      setIngredientLines(
+        (data.lines ?? []).map(
+          (l: {
+            raw: string;
+            matched: boolean;
+            name: string;
+            assumption: string;
+            calories: number;
+          }) => ({
+            raw: l.raw,
+            matched: l.matched,
+            name: l.name,
+            assumption: l.assumption,
+            calories: l.calories,
+          }),
+        ),
+      );
+      setEstName(data.suggestedName || ingredientsName || "غذای خانگی");
+      setEstCal(data.totals?.calories ?? 0);
+      setEstP(data.totals?.proteinG ?? 0);
+      setEstC(data.totals?.carbG ?? 0);
+      setEstF(data.totals?.fatG ?? 0);
+      setHasEstimate(true);
+      if ((data.unmatchedCount ?? 0) > 0) {
+        setError(
+          `${data.unmatchedCount} ماده پیدا نشد و از جمع حذف شد. مقدار را دقیق‌تر بنویس یا بعداً اعداد را ویرایش کن.`,
+        );
+      }
+    } catch {
+      setError("محاسبه الان در دسترس نیست. بعداً دوباره امتحان کن یا ثبت دستی بزن.");
+      setHasEstimate(false);
+    } finally {
+      setIngredientsLoading(false);
+    }
+  }
+
   if (!ready || !profile) {
     return <div className="loading-screen">در حال آماده‌سازی ثبت غذا…</div>;
   }
 
   const overBudget = remainingCalories < 0;
+  const showMacros = profile.level !== "beginner";
 
   return (
     <AppShell title="ثبت غذا" variant="log">
@@ -94,7 +167,8 @@ export default function LogPage() {
               [
                 ["catalog", "کاتالوگ"],
                 ["manual", "دستی"],
-                ["ai", "پیشنهاد AI"],
+                ["ingredients", "مواد"],
+                ["ai", "AI"],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -102,7 +176,10 @@ export default function LogPage() {
                 type="button"
                 role="tab"
                 className={tab === id ? "tab active" : "tab"}
-                onClick={() => setTab(id)}
+                onClick={() => {
+                  setTab(id);
+                  setError("");
+                }}
               >
                 {label}
               </button>
@@ -121,6 +198,12 @@ export default function LogPage() {
             </div>
           ) : null}
 
+          {tab === "ingredients" ? (
+            <p className="muted" style={{ margin: 0 }}>
+              مواد را خط‌به‌خط بنویس؛ مقدار تقریبی هم می‌توانی بگذاری.
+            </p>
+          ) : null}
+
           {tab === "ai" ? (
             <div className="stack-gap log-ai-controls">
               <p className="muted" style={{ margin: 0 }}>
@@ -134,7 +217,7 @@ export default function LogPage() {
               >
                 {aiLoading ? "در حال پیشنهاد…" : "تازه‌سازی پیشنهادها"}
               </button>
-              {error ? <p className="budget-note warn">{error}</p> : null}
+              {error && tab === "ai" ? <p className="budget-note warn">{error}</p> : null}
               {aiSummary ? <p className="muted">{aiSummary}</p> : null}
             </div>
           ) : null}
@@ -219,7 +302,7 @@ export default function LogPage() {
                   required
                 />
               </div>
-              {profile.level !== "beginner" ? (
+              {showMacros ? (
                 <>
                   <div className="field">
                     <label htmlFor="mp">پروتئین (g)</label>
@@ -257,6 +340,142 @@ export default function LogPage() {
                 ثبت دستی
               </button>
             </form>
+          ) : null}
+
+          {tab === "ingredients" ? (
+            <div className="stack-gap">
+              <div className="field">
+                <label htmlFor="iname">نام وعده (اختیاری)</label>
+                <input
+                  id="iname"
+                  value={ingredientsName}
+                  onChange={(e) => setIngredientsName(e.target.value)}
+                  placeholder="مثلاً ناهار خانگی"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="iingredients">مواد تشکیل‌دهنده</label>
+                <textarea
+                  id="iingredients"
+                  rows={6}
+                  value={ingredientsText}
+                  onChange={(e) => {
+                    setIngredientsText(e.target.value);
+                    setHasEstimate(false);
+                  }}
+                  placeholder={"برنج ۱ بشقاب\nسینه مرغ ۱۵۰ گرم\nروغن ۱ قاشق\nپیاز"}
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-block"
+                disabled={ingredientsLoading}
+                onClick={() => void estimateIngredients()}
+              >
+                {ingredientsLoading ? "در حال محاسبه…" : "محاسبه کالری و ماکرو"}
+              </button>
+              {error && tab === "ingredients" ? (
+                <p className="budget-note warn">{error}</p>
+              ) : null}
+
+              {hasEstimate ? (
+                <>
+                  <div className="ingredient-lines" aria-live="polite">
+                    {ingredientLines.map((line, idx) => (
+                      <div
+                        key={`${line.raw}-${idx}`}
+                        className={
+                          line.matched ? "ingredient-line" : "ingredient-line unmatched"
+                        }
+                      >
+                        <strong>
+                          {line.matched ? line.name : line.raw}
+                          {line.matched
+                            ? ` · ${formatNumberFa(line.calories)} کالری`
+                            : ""}
+                        </strong>
+                        <span className="muted">{line.assumption}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <form
+                    className="stack-gap"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const name = estName.trim() || "غذای خانگی";
+                      addEntry({
+                        name,
+                        calories: numberOr(estCal, 0),
+                        proteinG: numberOr(estP, 0),
+                        carbG: numberOr(estC, 0),
+                        fatG: numberOr(estF, 0),
+                        source: "ingredients",
+                      });
+                      router.push("/today");
+                    }}
+                  >
+                    <div className="field">
+                      <label htmlFor="ename">نام نهایی</label>
+                      <input
+                        id="ename"
+                        value={estName}
+                        onChange={(e) => setEstName(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ecal">کالری (قابل ویرایش)</label>
+                      <NumberInput
+                        id="ecal"
+                        min={0}
+                        value={estCal}
+                        onChange={setEstCal}
+                        inputMode="numeric"
+                        required
+                      />
+                    </div>
+                    {showMacros ? (
+                      <>
+                        <div className="field">
+                          <label htmlFor="ep">پروتئین (g)</label>
+                          <NumberInput
+                            id="ep"
+                            min={0}
+                            value={estP}
+                            onChange={setEstP}
+                            inputMode="numeric"
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ec">کربوهیدرات (g)</label>
+                          <NumberInput
+                            id="ec"
+                            min={0}
+                            value={estC}
+                            onChange={setEstC}
+                            inputMode="numeric"
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ef">چربی (g)</label>
+                          <NumberInput
+                            id="ef"
+                            min={0}
+                            value={estF}
+                            onChange={setEstF}
+                            inputMode="numeric"
+                          />
+                        </div>
+                      </>
+                    ) : null}
+                    <button type="submit" className="btn btn-primary btn-block">
+                      ثبت این وعده
+                    </button>
+                  </form>
+                </>
+              ) : null}
+            </div>
           ) : null}
 
           {tab === "ai" ? (

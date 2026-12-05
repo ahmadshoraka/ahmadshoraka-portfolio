@@ -110,6 +110,32 @@ if (
 }
 await page.screenshot({ path: path.join(outDir, "vorood-e2e-log-sticky.png") });
 
+// #24: ingredients → estimate → editable totals → save
+await page.getByRole("tab", { name: "مواد" }).click();
+await page.locator("#iingredients").fill("برنج ۱ بشقاب\nسینه مرغ ۱۰۰ گرم\nروغن ۱ قاشق");
+await page.getByRole("button", { name: "محاسبه کالری و ماکرو" }).click();
+await page.locator("#ecal").waitFor({ timeout: 8000 });
+const estimatedCal = await page.locator("#ecal").inputValue();
+if (!estimatedCal || Number(estimatedCal) < 100) {
+  console.error("FAIL: ingredients estimate too low/empty", estimatedCal);
+  process.exit(1);
+}
+await page.locator("#ename").fill("ناهار تست مواد");
+await page.screenshot({ path: path.join(outDir, "vorood-ingredients-estimate.png") });
+await page.getByRole("button", { name: "ثبت این وعده" }).click();
+await page.waitForURL("**/today");
+const ingredientsBadge = page.locator(".list-item").filter({ hasText: "ناهار تست مواد" });
+await ingredientsBadge.waitFor({ timeout: 5000 });
+const hasIngredientsSource = await ingredientsBadge.locator(".badge").filter({ hasText: "مواد" }).count();
+if (!hasIngredientsSource) {
+  console.error("FAIL: ingredients entry not saved with مواد badge");
+  process.exit(1);
+}
+await page.screenshot({ path: path.join(outDir, "vorood-ingredients-saved.png") });
+
+await nav().getByRole("link", { name: "ثبت غذا" }).click();
+await page.waitForURL("**/log");
+
 // #22: mobile scrollbars should be visually hidden (scroll still works)
 const mobileScrollbars = await page.evaluate(() => {
   const log = document.querySelector(".log-scroll");
@@ -125,10 +151,15 @@ if (!mobileScrollbars?.canScroll || mobileScrollbars.scrollbarWidth !== "none") 
   process.exit(1);
 }
 
+await page.getByRole("tab", { name: "کاتالوگ" }).click();
 const eggRow = page.locator(".list-item").filter({ hasText: "تخم‌مرغ" });
 await eggRow.getByRole("button", { name: "افزودن" }).click();
 await page.waitForURL("**/today");
 const eatenText = await page.locator(".stat").nth(1).innerText();
+const eggLogged = await page
+  .locator(".list-item")
+  .filter({ hasText: "تخم‌مرغ" })
+  .count();
 await page.screenshot({
   path: path.join(outDir, "vorood-e2e-after-add.png"),
   fullPage: true,
@@ -136,7 +167,7 @@ await page.screenshot({
 
 await nav().getByRole("link", { name: "ثبت غذا" }).click();
 await page.waitForURL("**/log");
-await page.getByRole("tab", { name: "پیشنهاد AI" }).click();
+await page.getByRole("tab", { name: "AI" }).click();
 await page.getByText("تازه‌سازی پیشنهادها").waitFor({ timeout: 10000 });
 await page.locator(".list-item").first().waitFor({ timeout: 10000 });
 await page.screenshot({ path: path.join(outDir, "vorood-e2e-ai.png") });
@@ -256,8 +287,13 @@ const result = {
   pageErrors: errors,
 };
 console.log(JSON.stringify(result, null, 2));
-if (!eatenText.includes("۷۸") && !eatenText.includes("78")) {
-  console.error("FAIL: egg calories not reflected");
+if (!eggLogged) {
+  console.error("FAIL: egg not logged on today", eatenText);
+  process.exit(1);
+}
+const eatenDigits = eatenText.replace(/[^\d۰-۹]/g, "");
+if (!eatenDigits) {
+  console.error("FAIL: eaten calories missing", eatenText);
   process.exit(1);
 }
 if (!aiOk || bubbles < 1) {

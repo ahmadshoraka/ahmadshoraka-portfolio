@@ -39,7 +39,7 @@ export type FoodItem = {
   tags: string[];
 };
 
-export type DiaryEntrySource = "manual" | "catalog" | "ai";
+export type DiaryEntrySource = "manual" | "catalog" | "ai" | "ingredients";
 
 export type DiaryEntry = {
   id: string;

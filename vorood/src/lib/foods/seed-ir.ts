@@ -202,6 +202,26 @@ export const FOOD_CATALOG: FoodItem[] = [
     servingLabel: "۴ عدد نیمه",
     tags: ["snack"],
   },
+  {
+    id: "cooking-oil",
+    nameFa: "روغن پخت‌وپز",
+    calories: 120,
+    proteinG: 0,
+    carbG: 0,
+    fatG: 14,
+    servingLabel: "۱ قاشق غذاخوری (~14g)",
+    tags: ["cooking", "fat"],
+  },
+  {
+    id: "onion",
+    nameFa: "پیاز",
+    calories: 40,
+    proteinG: 1,
+    carbG: 9,
+    fatG: 0,
+    servingLabel: "۱ عدد متوسط",
+    tags: ["veg", "cooking"],
+  },
 ];
 
 export function searchFoods(query: string): FoodItem[] {
