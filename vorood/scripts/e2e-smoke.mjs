@@ -263,12 +263,42 @@ const desktopLog = await page.evaluate(() => {
 await page.screenshot({ path: path.join(outDir, "vorood-desktop-log.png") });
 
 // #22 desktop: scrollbars may remain visible (do not force-hide)
-await page.goto("http://127.0.0.1:3000/log", { waitUntil: "networkidle" });
 const desktopScrollbar = await page.evaluate(() => {
   const log = document.querySelector(".log-scroll");
   if (!log) return null;
   return getComputedStyle(log).scrollbarWidth;
 });
+
+// #20 follow-up: onboarding zones — intro top, actions near bottom
+await page.evaluate(() => localStorage.clear());
+await page.goto("http://127.0.0.1:3000/onboarding", { waitUntil: "networkidle" });
+await page.waitForSelector(".form-actions");
+const desktopForm = await page.evaluate(() => {
+  const intro = document.querySelector(".form-intro");
+  const body = document.querySelector(".form-screen-body");
+  const actions = document.querySelector(".form-actions");
+  if (!intro || !body || !actions) return null;
+  const ir = intro.getBoundingClientRect();
+  const br = body.getBoundingClientRect();
+  const ar = actions.getBoundingClientRect();
+  return {
+    introTop: Math.round(ir.top),
+    bodyTop: Math.round(br.top),
+    actionsBottom: Math.round(ar.bottom),
+    viewportHeight: window.innerHeight,
+    actionsNearBottom: ar.bottom > window.innerHeight * 0.75,
+    introAboveBody: ir.bottom <= br.top + 8,
+  };
+});
+await page.screenshot({ path: path.join(outDir, "vorood-desktop-onboarding.png") });
+if (
+  !desktopForm ||
+  !desktopForm.actionsNearBottom ||
+  !desktopForm.introAboveBody
+) {
+  console.error("FAIL: desktop onboarding form zones", desktopForm);
+  process.exit(1);
+}
 
 const result = {
   ageAfterClear,
@@ -283,6 +313,7 @@ const result = {
   chatFit,
   desktopToday,
   desktopLog,
+  desktopForm,
   desktopScrollbar,
   pageErrors: errors,
 };

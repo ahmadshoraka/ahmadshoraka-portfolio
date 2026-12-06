@@ -932,6 +932,62 @@ textarea {
   gap: 0.65rem;
 }
 
+/* Form screens: intro top, fields middle, actions bottom (#20 follow-up). */
+.form-screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+.form-screen .topbar {
+  flex: 0 0 auto;
+}
+
+.form-screen-top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.85rem;
+}
+
+.form-intro h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.form-intro .muted {
+  margin: 0;
+}
+
+.form-screen-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-block: 0.85rem 1rem;
+  min-height: 0;
+}
+
+.form-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.form-preview {
+  margin-top: 0.25rem;
+}
+
+.form-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.35rem;
+}
+
 @media (max-width: 360px) {
   .stat strong {
     font-size: 1rem;
@@ -1068,27 +1124,46 @@ textarea {
     max-width: 52rem;
   }
 
-  .onboarding-wide,
-  .app-frame > .panel.stack-gap {
-    max-width: none;
+  .form-screen {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 
-  .app-frame > .panel.stack-gap {
-    display: grid;
+  .form-screen-top,
+  .form-screen-body,
+  .form-actions {
+    width: min(40rem, 100%);
+    margin-inline: auto;
+  }
+
+  .form-screen-body {
+    justify-content: center;
+    padding-block: 1.25rem 1.5rem;
+  }
+
+  .form-intro h2 {
+    font-size: 1.45rem;
+  }
+
+  .form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    padding: 1rem 0 calc(0.35rem + env(safe-area-inset-bottom));
+    background: linear-gradient(
+      to top,
+      rgba(238, 246, 241, 0.98) 55%,
+      rgba(238, 246, 241, 0.72)
+    );
+    border-top: 1px solid var(--line);
+  }
+
+  .form-panel .row-2 {
     grid-template-columns: 1fr 1fr;
-    gap: 0.85rem 1.1rem;
-    align-items: start;
+    gap: 1rem;
   }
 
-  .app-frame > .panel.stack-gap > :first-child,
-  .app-frame > .panel.stack-gap > .chip-row,
-  .app-frame > .panel.stack-gap > .btn,
-  .app-frame > .panel.stack-gap > h2,
-  .app-frame > .panel.stack-gap > p {
-    grid-column: 1 / -1;
-  }
-
-  .app-frame > .panel.stack-gap > .field {
-    margin-bottom: 0;
+  /* Keep log/manual forms readable: fields mid, primary actions full-width below. */
+  .log-scroll form.stack-gap .btn-primary {
+    margin-top: 0.35rem;
   }
 }
