@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Non-interactive Xray VLESS + Reality installer for personal use.
-# Safe to re-run: regenerates client UUID/keys and rewrites config.
-# Coexists with WireGuard on UDP/443 (this listens on TCP/443).
+# Non-interactive Xray VLESS + Reality with multiple personal/family clients.
+# Listens on TCP 443 (WireGuard can keep UDP 51820/443).
 set -euo pipefail
 
 if [[ "${EUID}" -ne 0 ]]; then
-  echo "Run as root: sudo bash $0" >&2
+  echo "Run as root" >&2
   exit 1
 fi
 
@@ -14,69 +13,56 @@ DEST="${XRAY_DEST:-www.microsoft.com:443}"
 SNI="${XRAY_SNI:-www.microsoft.com}"
 XRAY_DIR="/usr/local/etc/xray"
 CONF="${XRAY_DIR}/config.json"
-CLIENT_OUT="/root/vless-client.txt"
 SHARE_DIR="/root/xray-share"
+# Names for separate client UUIDs (same server IP, different configs)
+CLIENT_NAMES=(ahmad family1 family2 family3)
 
-echo "==> Detecting public IP..."
+echo "==> Public IP..."
 SERVER_IP="$(curl -4 -fsS --max-time 8 https://ifconfig.me || true)"
-if [[ -z "${SERVER_IP}" ]]; then
-  SERVER_IP="$(curl -4 -fsS --max-time 8 https://api.ipify.org || true)"
-fi
-if [[ -z "${SERVER_IP}" ]]; then
-  SERVER_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}' || true)"
-fi
-if [[ -z "${SERVER_IP}" ]]; then
-  echo "Could not detect public IP. Set SERVER_IP=x.x.x.x and re-run." >&2
-  exit 1
-fi
-echo "    Public IP: ${SERVER_IP}"
+[[ -z "${SERVER_IP}" ]] && SERVER_IP="$(curl -4 -fsS --max-time 8 https://api.ipify.org || true)"
+[[ -z "${SERVER_IP}" ]] && SERVER_IP="46.249.103.98"
+echo "    ${SERVER_IP}"
 
-echo "==> Installing Xray-core (official installer)..."
+echo "==> Install Xray..."
 if ! command -v xray >/dev/null 2>&1; then
   curl -fsSL https://github.com/XTLS/Xray-install/raw/main/install-release.sh -o /tmp/xray-install.sh
   bash /tmp/xray-install.sh install
 else
-  echo "    xray already present: $(xray version | head -n1)"
+  echo "    already installed: $(xray version | head -n1)"
 fi
-
-command -v xray >/dev/null 2>&1 || {
-  echo "xray binary missing after install" >&2
-  exit 1
-}
+command -v xray >/dev/null 2>&1 || { echo "xray missing" >&2; exit 1; }
 
 mkdir -p "${XRAY_DIR}" "${SHARE_DIR}"
+rm -f "${SHARE_DIR}"/*.txt "${SHARE_DIR}"/*.png 2>/dev/null || true
 
-echo "==> Generating UUID and Reality keys..."
-UUID="$(xray uuid)"
-# xray x25519 prints: Private key: ... / Public key: ...
+echo "==> Reality keys..."
 mapfile -t KEY_LINES < <(xray x25519)
 PRIVATE_KEY="$(printf '%s\n' "${KEY_LINES[@]}" | awk -F': ' '/[Pp]rivate/{print $2; exit}')"
 PUBLIC_KEY="$(printf '%s\n' "${KEY_LINES[@]}" | awk -F': ' '/[Pp]ublic/{print $2; exit}')"
 SHORT_ID="$(openssl rand -hex 8)"
+[[ -n "${PRIVATE_KEY}" && -n "${PUBLIC_KEY}" && -n "${SHORT_ID}" ]] || { echo "keygen failed"; exit 1; }
 
-if [[ -z "${UUID}" || -z "${PRIVATE_KEY}" || -z "${PUBLIC_KEY}" || -z "${SHORT_ID}" ]]; then
-  echo "Failed to generate UUID/keys" >&2
-  printf '%s\n' "${KEY_LINES[@]}" >&2
-  exit 1
-fi
+declare -A UUIDS
+CLIENTS_JSON=""
+for name in "${CLIENT_NAMES[@]}"; do
+  UUIDS["$name"]="$(xray uuid)"
+  if [[ -n "${CLIENTS_JSON}" ]]; then
+    CLIENTS_JSON+=","
+  fi
+  CLIENTS_JSON+=$(printf '\n          {"id":"%s","flow":"xtls-rprx-vision","email":"%s"}' "${UUIDS[$name]}" "$name")
+done
 
-echo "==> Writing ${CONF}..."
+echo "==> Writing config..."
 cat > "${CONF}" <<EOF
 {
-  "log": {
-    "loglevel": "warning"
-  },
+  "log": { "loglevel": "warning" },
   "inbounds": [
     {
       "listen": "0.0.0.0",
       "port": ${PORT},
       "protocol": "vless",
       "settings": {
-        "clients": [
-          {
-            "id": "${UUID}",
-            "flow": "xtls-rprx-vision"
-          }
+        "clients": [${CLIENTS_JSON}
         ],
         "decryption": "none"
       },
@@ -87,97 +73,71 @@ cat > "${CONF}" <<EOF
           "show": false,
           "dest": "${DEST}",
           "xver": 0,
-          "serverNames": [
-            "${SNI}"
-          ],
+          "serverNames": ["${SNI}"],
           "privateKey": "${PRIVATE_KEY}",
-          "shortIds": [
-            "${SHORT_ID}"
-          ]
+          "shortIds": ["${SHORT_ID}"]
         }
       },
       "sniffing": {
         "enabled": true,
-        "destOverride": [
-          "http",
-          "tls",
-          "quic"
-        ]
+        "destOverride": ["http", "tls", "quic"]
       }
     }
   ],
   "outbounds": [
-    {
-      "protocol": "freedom",
-      "tag": "direct"
-    },
-    {
-      "protocol": "blackhole",
-      "tag": "block"
-    }
+    { "protocol": "freedom", "tag": "direct" },
+    { "protocol": "blackhole", "tag": "block" }
   ]
 }
 EOF
 
-echo "==> Enabling and restarting xray..."
 systemctl enable xray >/dev/null 2>&1 || true
 systemctl restart xray
 sleep 1
-systemctl --no-pager --full status xray | sed -n '1,15p'
+systemctl is-active xray
 
 if command -v ufw >/dev/null 2>&1; then
   if ufw status 2>/dev/null | grep -qi 'Status: active'; then
-    echo "==> Opening TCP ${PORT} in ufw..."
     ufw allow "${PORT}/tcp" comment 'xray-vless-reality' || true
   fi
 fi
 
-# vless share link for v2rayNG / Hiddify / Streisand
-# encoding: remark URL-encoded
-REMARK="parspack-xray"
-VLESS_LINK="vless://${UUID}@${SERVER_IP}:${PORT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${SNI}&fp=chrome&pbk=${PUBLIC_KEY}&sid=${SHORT_ID}&type=tcp&headerType=none#${REMARK}"
+ALL_OUT="${SHARE_DIR}/ALL-CLIENTS.txt"
+{
+  echo "Xray VLESS + Reality — server ${SERVER_IP}:${PORT} (TCP)"
+  echo "SNI: ${SNI}"
+  echo "Public key (pbk): ${PUBLIC_KEY}"
+  echo "Short ID (sid): ${SHORT_ID}"
+  echo "Fingerprint: chrome"
+  echo "Flow: xtls-rprx-vision"
+  echo
+  echo "Same IP for everyone. Each person gets a different UUID/link below."
+  echo "============================================================"
+} > "${ALL_OUT}"
 
-cat > "${CLIENT_OUT}" <<EOF
-Xray VLESS + Reality (personal)
-Server: ${SERVER_IP}
-Port: ${PORT} (TCP) — WireGuard can keep using UDP ${PORT}
-UUID: ${UUID}
-Flow: xtls-rprx-vision
-Security: reality
-SNI / serverName: ${SNI}
-Public key (pbk): ${PUBLIC_KEY}
-Short ID (sid): ${SHORT_ID}
-Fingerprint: chrome
+for name in "${CLIENT_NAMES[@]}"; do
+  uuid="${UUIDS[$name]}"
+  link="vless://${uuid}@${SERVER_IP}:${PORT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${SNI}&fp=chrome&pbk=${PUBLIC_KEY}&sid=${SHORT_ID}&type=tcp&headerType=none#${name}"
+  {
+    echo "Client: ${name}"
+    echo "UUID: ${uuid}"
+    echo "Link:"
+    echo "${link}"
+    echo "------------------------------------------------------------"
+  } >> "${ALL_OUT}"
+  printf '%s\n' "${link}" > "${SHARE_DIR}/${name}.txt"
+  if command -v qrencode >/dev/null 2>&1; then
+    qrencode -o "${SHARE_DIR}/${name}-qr.png" "${link}" || true
+  fi
+done
 
-Import this link in v2rayNG / Hiddify / Streisand:
-
-${VLESS_LINK}
-EOF
-
-cp -f "${CLIENT_OUT}" "${SHARE_DIR}/vless-client.txt"
-printf '%s\n' "${VLESS_LINK}" > "${SHARE_DIR}/link.txt"
-
-# QR if qrencode exists (from WireGuard setup)
-if command -v qrencode >/dev/null 2>&1; then
-  qrencode -t ANSIUTF8 -o "${SHARE_DIR}/qr-ansi.txt" "${VLESS_LINK}" || true
-  qrencode -o "${SHARE_DIR}/qr.png" "${VLESS_LINK}" || true
-fi
+cp -f "${ALL_OUT}" /root/vless-client.txt
 
 echo
 echo "==================== DONE ===================="
-echo "Client details: ${CLIENT_OUT}"
+cat "${ALL_OUT}"
 echo
-cat "${CLIENT_OUT}"
-echo
-echo "To download from your phone (temporary):"
-echo "  cd ${SHARE_DIR} && python3 -m http.server 8089"
-echo "  then open: http://${SERVER_IP}:8089/vless-client.txt"
+echo "systemctl: $(systemctl is-active xray)"
+ss -lntp | grep ":${PORT} " || echo "WARNING: not listening on ${PORT}"
+echo "ufw:"; ufw status | grep -E "443|Status" || true
 echo "=============================================="
-
-# Basic listen check
-if ss -lntp 2>/dev/null | grep -q ":${PORT} "; then
-  echo "OK: something is listening on TCP ${PORT}"
-  ss -lntp | grep ":${PORT} " || true
-else
-  echo "WARNING: nothing listening on TCP ${PORT} yet — check: journalctl -u xray -n 50 --no-pager" >&2
-fi
