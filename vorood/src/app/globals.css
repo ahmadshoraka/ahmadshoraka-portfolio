@@ -573,6 +573,47 @@ textarea {
   padding-bottom: 0.25rem;
 }
 
+/* Form tabs: match onboarding — fields in a card, actions outside at bottom. */
+.log-panel.log-form-mode {
+  gap: 0.55rem;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+  border-radius: 0;
+}
+
+.log-form-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-block: 0.35rem 0.85rem;
+  justify-content: flex-start;
+}
+
+.log-form-body .form-panel {
+  box-shadow: var(--shadow-soft);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.log-form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  width: 100%;
+  margin-inline: 0;
+  padding: 0.75rem 0 calc(0.2rem + env(safe-area-inset-bottom));
+  background: linear-gradient(
+    to top,
+    rgba(238, 246, 241, 0.98) 55%,
+    rgba(238, 246, 241, 0.72)
+  );
+  border-top: 1px solid var(--line);
+}
+
 .chat-thread {
   flex: 1 1 auto;
   min-height: 0;
@@ -604,6 +645,7 @@ textarea {
   }
 
   .log-scroll,
+  .log-form-body,
   .chat-thread,
   .chat-suggestions,
   .app-frame,
@@ -613,6 +655,7 @@ textarea {
   }
 
   .log-scroll::-webkit-scrollbar,
+  .log-form-body::-webkit-scrollbar,
   .chat-thread::-webkit-scrollbar,
   .chat-suggestions::-webkit-scrollbar,
   .app-frame::-webkit-scrollbar,
@@ -1067,6 +1110,8 @@ textarea {
     grid-template-columns: 1.15fr 0.85fr;
     gap: 1rem;
     align-items: stretch;
+    flex: 1;
+    min-height: 0;
   }
 
   .today-layout .panel-hero {
@@ -1171,8 +1216,44 @@ textarea {
     gap: 1rem;
   }
 
-  /* Keep log/manual forms readable: fields mid, primary actions full-width below. */
-  .log-scroll form.stack-gap .btn-primary {
-    margin-top: 0.35rem;
+  /* Fields scroll in the middle band; actions stay docked under the panel. */
+  .log-form-body {
+    justify-content: flex-start;
+    padding-block: 0.75rem 1rem;
+  }
+
+  .log-form-body .form-panel {
+    width: min(40rem, 100%);
+    margin-inline: auto;
+  }
+
+  .log-form-actions {
+    width: min(40rem, 100%);
+    margin-inline: auto;
+    padding: 0.85rem 0 0.35rem;
+    background: linear-gradient(
+      to top,
+      rgba(238, 246, 241, 0.98) 55%,
+      rgba(238, 246, 241, 0.72)
+    );
+  }
+
+  .page-main:has(.today-layout) {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .app-frame:has(.today-layout) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .today-actions.form-actions {
+    position: sticky;
+    bottom: calc(4.15rem + env(safe-area-inset-bottom));
+    z-index: 15;
+    margin-top: auto;
+    width: min(40rem, 100%);
+    margin-inline: auto;
   }
 }

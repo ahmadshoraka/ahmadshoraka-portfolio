@@ -113,7 +113,7 @@ await page.screenshot({ path: path.join(outDir, "vorood-e2e-log-sticky.png") });
 // #24: ingredients → estimate → editable totals → save
 await page.getByRole("tab", { name: "مواد" }).click();
 await page.locator("#iingredients").fill("برنج ۱ بشقاب\nسینه مرغ ۱۰۰ گرم\nروغن ۱ قاشق");
-await page.getByRole("button", { name: "محاسبه کالری و ماکرو" }).click();
+await page.locator(".log-form-actions").getByRole("button", { name: "محاسبه کالری و ماکرو" }).click();
 await page.locator("#ecal").waitFor({ timeout: 8000 });
 const estimatedCal = await page.locator("#ecal").inputValue();
 if (!estimatedCal || Number(estimatedCal) < 100) {
@@ -122,7 +122,7 @@ if (!estimatedCal || Number(estimatedCal) < 100) {
 }
 await page.locator("#ename").fill("ناهار تست مواد");
 await page.screenshot({ path: path.join(outDir, "vorood-ingredients-estimate.png") });
-await page.getByRole("button", { name: "ثبت این وعده" }).click();
+await page.locator(".log-form-actions").getByRole("button", { name: "ثبت این وعده" }).click();
 await page.waitForURL("**/today");
 const ingredientsBadge = page.locator(".list-item").filter({ hasText: "ناهار تست مواد" });
 await ingredientsBadge.waitFor({ timeout: 5000 });
@@ -300,6 +300,73 @@ if (
   process.exit(1);
 }
 
+// #20 follow-up: log manual/ingredients actions sit in bottom form-actions
+await page.evaluate(() => {
+  localStorage.setItem(
+    "vorood.profile.v1",
+    JSON.stringify({
+      id: "e2e",
+      name: "آزما",
+      sex: "female",
+      age: 28,
+      heightCm: 165,
+      weightKg: 70,
+      targetWeightKg: 65,
+      activity: "light",
+      level: "beginner",
+      dailyCalorieTarget: 1467,
+      proteinTargetG: 0,
+      carbTargetG: 0,
+      fatTargetG: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }),
+  );
+  localStorage.setItem("vorood.diary.v1", "[]");
+  localStorage.setItem("vorood.chat.v1", "[]");
+});
+await page.goto("http://127.0.0.1:3000/log", { waitUntil: "networkidle" });
+await page.getByRole("tab", { name: "دستی" }).click();
+const desktopManual = await page.evaluate(() => {
+  const actions = document.querySelector(".log-form-actions");
+  const body = document.querySelector(".log-form-body");
+  const intro = document.querySelector(".form-intro");
+  if (!actions || !body || !intro) return null;
+  const ar = actions.getBoundingClientRect();
+  const br = body.getBoundingClientRect();
+  const ir = intro.getBoundingClientRect();
+  return {
+    introAboveBody: ir.bottom <= br.top + 12,
+    bodyAboveActions: br.top < ar.top,
+    actionsNearBottom: ar.bottom > window.innerHeight * 0.7,
+    submitInActions: !!actions.querySelector('button[type="submit"]'),
+  };
+});
+await page.screenshot({ path: path.join(outDir, "vorood-desktop-log-manual.png") });
+await page.getByRole("tab", { name: "مواد" }).click();
+const desktopIngredients = await page.evaluate(() => {
+  const actions = document.querySelector(".log-form-actions");
+  const body = document.querySelector(".log-form-body");
+  if (!actions || !body) return null;
+  const ar = actions.getBoundingClientRect();
+  return {
+    actionsNearBottom: ar.bottom > window.innerHeight * 0.7,
+    estimateInActions: /محاسبه/.test(actions.textContent || ""),
+  };
+});
+await page.screenshot({ path: path.join(outDir, "vorood-desktop-log-ingredients.png") });
+if (
+  !desktopManual?.introAboveBody ||
+  !desktopManual?.bodyAboveActions ||
+  !desktopManual?.actionsNearBottom ||
+  !desktopManual?.submitInActions ||
+  !desktopIngredients?.actionsNearBottom ||
+  !desktopIngredients?.estimateInActions
+) {
+  console.error("FAIL: desktop log form zones", { desktopManual, desktopIngredients });
+  process.exit(1);
+}
+
 const result = {
   ageAfterClear,
   headerWidth: headerBox.width,
@@ -314,6 +381,8 @@ const result = {
   desktopToday,
   desktopLog,
   desktopForm,
+  desktopManual,
+  desktopIngredients,
   desktopScrollbar,
   pageErrors: errors,
 };

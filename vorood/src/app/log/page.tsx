@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
 import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
 import { useVorood } from "@/components/vorood-provider";
@@ -152,10 +152,39 @@ export default function LogPage() {
 
   const overBudget = remainingCalories < 0;
   const showMacros = profile.level !== "beginner";
+  const isFormTab = tab === "manual" || tab === "ingredients";
+
+  function submitManual(e: FormEvent) {
+    e.preventDefault();
+    if (!manualName.trim()) return;
+    addEntry({
+      name: manualName.trim(),
+      calories: numberOr(manualCal, 0),
+      proteinG: numberOr(manualP, 0),
+      carbG: numberOr(manualC, 0),
+      fatG: numberOr(manualF, 0),
+      source: "manual",
+    });
+    router.push("/today");
+  }
+
+  function submitIngredients(e: FormEvent) {
+    e.preventDefault();
+    const name = estName.trim() || "غذای خانگی";
+    addEntry({
+      name,
+      calories: numberOr(estCal, 0),
+      proteinG: numberOr(estP, 0),
+      carbG: numberOr(estC, 0),
+      fatG: numberOr(estF, 0),
+      source: "ingredients",
+    });
+    router.push("/today");
+  }
 
   return (
     <AppShell title="ثبت غذا" variant="log">
-      <section className="panel log-panel">
+      <section className={isFormTab ? "panel log-panel log-form-mode" : "panel log-panel"}>
         <div className="log-sticky">
           <p className={overBudget ? "budget-note warn" : "muted"} style={{ marginTop: 0 }}>
             {overBudget
@@ -198,10 +227,20 @@ export default function LogPage() {
             </div>
           ) : null}
 
+          {tab === "manual" ? (
+            <div className="form-intro">
+              <h2>ثبت دستی</h2>
+              <p className="muted">نام و کالری را خودت وارد کن.</p>
+            </div>
+          ) : null}
+
           {tab === "ingredients" ? (
-            <p className="muted" style={{ margin: 0 }}>
-              مواد را خط‌به‌خط بنویس؛ مقدار تقریبی هم می‌توانی بگذاری.
-            </p>
+            <div className="form-intro">
+              <h2>از روی مواد</h2>
+              <p className="muted">
+                مواد را خط‌به‌خط بنویس؛ مقدار تقریبی هم می‌توانی بگذاری.
+              </p>
+            </div>
           ) : null}
 
           {tab === "ai" ? (
@@ -209,22 +248,14 @@ export default function LogPage() {
               <p className="muted" style={{ margin: 0 }}>
                 پیشنهاد بر اساس کالری مانده و سطح تو.
               </p>
-              <button
-                type="button"
-                className="btn btn-ghost btn-block"
-                onClick={() => void loadAiSuggestions()}
-                disabled={aiLoading}
-              >
-                {aiLoading ? "در حال پیشنهاد…" : "تازه‌سازی پیشنهادها"}
-              </button>
               {error && tab === "ai" ? <p className="budget-note warn">{error}</p> : null}
               {aiSummary ? <p className="muted">{aiSummary}</p> : null}
             </div>
           ) : null}
         </div>
 
-        <div className="log-scroll">
-          {tab === "catalog" ? (
+        {tab === "catalog" ? (
+          <div className="log-scroll">
             <div className="list">
               {catalogItems.length === 0 ? (
                 <div className="empty-state">
@@ -262,110 +293,190 @@ export default function LogPage() {
                 ))
               )}
             </div>
-          ) : null}
+          </div>
+        ) : null}
 
-          {tab === "manual" ? (
-            <form
-              className="stack-gap"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!manualName.trim()) return;
-                addEntry({
-                  name: manualName.trim(),
-                  calories: numberOr(manualCal, 0),
-                  proteinG: numberOr(manualP, 0),
-                  carbG: numberOr(manualC, 0),
-                  fatG: numberOr(manualF, 0),
-                  source: "manual",
-                });
-                router.push("/today");
-              }}
-            >
-              <div className="field">
-                <label htmlFor="mname">نام غذا</label>
-                <input
-                  id="mname"
-                  value={manualName}
-                  onChange={(e) => setManualName(e.target.value)}
-                  placeholder="غذای خانگی یا بیرون"
-                  required
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="mcal">کالری</label>
-                <NumberInput
-                  id="mcal"
-                  min={0}
-                  value={manualCal}
-                  onChange={setManualCal}
-                  inputMode="numeric"
-                  required
-                />
-              </div>
-              {showMacros ? (
-                <>
-                  <div className="field">
-                    <label htmlFor="mp">پروتئین (g)</label>
-                    <NumberInput
-                      id="mp"
-                      min={0}
-                      value={manualP}
-                      onChange={setManualP}
-                      inputMode="numeric"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="mc">کربوهیدرات (g)</label>
-                    <NumberInput
-                      id="mc"
-                      min={0}
-                      value={manualC}
-                      onChange={setManualC}
-                      inputMode="numeric"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="mf">چربی (g)</label>
-                    <NumberInput
-                      id="mf"
-                      min={0}
-                      value={manualF}
-                      onChange={setManualF}
-                      inputMode="numeric"
-                    />
-                  </div>
-                </>
-              ) : null}
-              <button type="submit" className="btn btn-primary btn-block">
+        {tab === "manual" ? (
+          <>
+            <div className="form-screen-body log-form-body">
+              <form id="manual-form" className="panel form-panel" onSubmit={submitManual}>
+                <div className="field">
+                  <label htmlFor="mname">نام غذا</label>
+                  <input
+                    id="mname"
+                    value={manualName}
+                    onChange={(e) => setManualName(e.target.value)}
+                    placeholder="غذای خانگی یا بیرون"
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="mcal">کالری</label>
+                  <NumberInput
+                    id="mcal"
+                    min={0}
+                    value={manualCal}
+                    onChange={setManualCal}
+                    inputMode="numeric"
+                    required
+                  />
+                </div>
+                {showMacros ? (
+                  <>
+                    <div className="field">
+                      <label htmlFor="mp">پروتئین (g)</label>
+                      <NumberInput
+                        id="mp"
+                        min={0}
+                        value={manualP}
+                        onChange={setManualP}
+                        inputMode="numeric"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="mc">کربوهیدرات (g)</label>
+                      <NumberInput
+                        id="mc"
+                        min={0}
+                        value={manualC}
+                        onChange={setManualC}
+                        inputMode="numeric"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="mf">چربی (g)</label>
+                      <NumberInput
+                        id="mf"
+                        min={0}
+                        value={manualF}
+                        onChange={setManualF}
+                        inputMode="numeric"
+                      />
+                    </div>
+                  </>
+                ) : null}
+              </form>
+            </div>
+            <div className="form-actions log-form-actions">
+              <button type="submit" form="manual-form" className="btn btn-primary btn-block">
                 ثبت دستی
               </button>
-            </form>
-          ) : null}
+            </div>
+          </>
+        ) : null}
 
-          {tab === "ingredients" ? (
-            <div className="stack-gap">
-              <div className="field">
-                <label htmlFor="iname">نام وعده (اختیاری)</label>
-                <input
-                  id="iname"
-                  value={ingredientsName}
-                  onChange={(e) => setIngredientsName(e.target.value)}
-                  placeholder="مثلاً ناهار خانگی"
-                />
+        {tab === "ingredients" ? (
+          <>
+            <div className="form-screen-body log-form-body">
+              <div className="panel form-panel">
+                <div className="field">
+                  <label htmlFor="iname">نام وعده (اختیاری)</label>
+                  <input
+                    id="iname"
+                    value={ingredientsName}
+                    onChange={(e) => setIngredientsName(e.target.value)}
+                    placeholder="مثلاً ناهار خانگی"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="iingredients">مواد تشکیل‌دهنده</label>
+                  <textarea
+                    id="iingredients"
+                    rows={5}
+                    value={ingredientsText}
+                    onChange={(e) => {
+                      setIngredientsText(e.target.value);
+                      setHasEstimate(false);
+                    }}
+                    placeholder={"برنج ۱ بشقاب\nسینه مرغ ۱۵۰ گرم\nروغن ۱ قاشق\nپیاز"}
+                  />
+                </div>
+                {error && tab === "ingredients" ? (
+                  <p className="budget-note warn">{error}</p>
+                ) : null}
+
+                {hasEstimate ? (
+                  <>
+                    <div className="ingredient-lines" aria-live="polite">
+                      {ingredientLines.map((line, idx) => (
+                        <div
+                          key={`${line.raw}-${idx}`}
+                          className={
+                            line.matched ? "ingredient-line" : "ingredient-line unmatched"
+                          }
+                        >
+                          <strong>
+                            {line.matched ? line.name : line.raw}
+                            {line.matched
+                              ? ` · ${formatNumberFa(line.calories)} کالری`
+                              : ""}
+                          </strong>
+                          <span className="muted">{line.assumption}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <form id="ingredients-form" className="stack-gap" onSubmit={submitIngredients}>
+                      <div className="field">
+                        <label htmlFor="ename">نام نهایی</label>
+                        <input
+                          id="ename"
+                          value={estName}
+                          onChange={(e) => setEstName(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="ecal">کالری (قابل ویرایش)</label>
+                        <NumberInput
+                          id="ecal"
+                          min={0}
+                          value={estCal}
+                          onChange={setEstCal}
+                          inputMode="numeric"
+                          required
+                        />
+                      </div>
+                      {showMacros ? (
+                        <>
+                          <div className="field">
+                            <label htmlFor="ep">پروتئین (g)</label>
+                            <NumberInput
+                              id="ep"
+                              min={0}
+                              value={estP}
+                              onChange={setEstP}
+                              inputMode="numeric"
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="ec">کربوهیدرات (g)</label>
+                            <NumberInput
+                              id="ec"
+                              min={0}
+                              value={estC}
+                              onChange={setEstC}
+                              inputMode="numeric"
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="ef">چربی (g)</label>
+                            <NumberInput
+                              id="ef"
+                              min={0}
+                              value={estF}
+                              onChange={setEstF}
+                              inputMode="numeric"
+                            />
+                          </div>
+                        </>
+                      ) : null}
+                    </form>
+                  </>
+                ) : null}
               </div>
-              <div className="field">
-                <label htmlFor="iingredients">مواد تشکیل‌دهنده</label>
-                <textarea
-                  id="iingredients"
-                  rows={6}
-                  value={ingredientsText}
-                  onChange={(e) => {
-                    setIngredientsText(e.target.value);
-                    setHasEstimate(false);
-                  }}
-                  placeholder={"برنج ۱ بشقاب\nسینه مرغ ۱۵۰ گرم\nروغن ۱ قاشق\nپیاز"}
-                />
-              </div>
+            </div>
+            <div className="form-actions log-form-actions">
               <button
                 type="button"
                 className="btn btn-ghost btn-block"
@@ -374,151 +485,73 @@ export default function LogPage() {
               >
                 {ingredientsLoading ? "در حال محاسبه…" : "محاسبه کالری و ماکرو"}
               </button>
-              {error && tab === "ingredients" ? (
-                <p className="budget-note warn">{error}</p>
-              ) : null}
-
               {hasEstimate ? (
-                <>
-                  <div className="ingredient-lines" aria-live="polite">
-                    {ingredientLines.map((line, idx) => (
-                      <div
-                        key={`${line.raw}-${idx}`}
-                        className={
-                          line.matched ? "ingredient-line" : "ingredient-line unmatched"
-                        }
-                      >
-                        <strong>
-                          {line.matched ? line.name : line.raw}
-                          {line.matched
-                            ? ` · ${formatNumberFa(line.calories)} کالری`
-                            : ""}
-                        </strong>
-                        <span className="muted">{line.assumption}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <form
-                    className="stack-gap"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const name = estName.trim() || "غذای خانگی";
-                      addEntry({
-                        name,
-                        calories: numberOr(estCal, 0),
-                        proteinG: numberOr(estP, 0),
-                        carbG: numberOr(estC, 0),
-                        fatG: numberOr(estF, 0),
-                        source: "ingredients",
-                      });
-                      router.push("/today");
-                    }}
-                  >
-                    <div className="field">
-                      <label htmlFor="ename">نام نهایی</label>
-                      <input
-                        id="ename"
-                        value={estName}
-                        onChange={(e) => setEstName(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="ecal">کالری (قابل ویرایش)</label>
-                      <NumberInput
-                        id="ecal"
-                        min={0}
-                        value={estCal}
-                        onChange={setEstCal}
-                        inputMode="numeric"
-                        required
-                      />
-                    </div>
-                    {showMacros ? (
-                      <>
-                        <div className="field">
-                          <label htmlFor="ep">پروتئین (g)</label>
-                          <NumberInput
-                            id="ep"
-                            min={0}
-                            value={estP}
-                            onChange={setEstP}
-                            inputMode="numeric"
-                          />
-                        </div>
-                        <div className="field">
-                          <label htmlFor="ec">کربوهیدرات (g)</label>
-                          <NumberInput
-                            id="ec"
-                            min={0}
-                            value={estC}
-                            onChange={setEstC}
-                            inputMode="numeric"
-                          />
-                        </div>
-                        <div className="field">
-                          <label htmlFor="ef">چربی (g)</label>
-                          <NumberInput
-                            id="ef"
-                            min={0}
-                            value={estF}
-                            onChange={setEstF}
-                            inputMode="numeric"
-                          />
-                        </div>
-                      </>
-                    ) : null}
-                    <button type="submit" className="btn btn-primary btn-block">
-                      ثبت این وعده
-                    </button>
-                  </form>
-                </>
+                <button
+                  type="submit"
+                  form="ingredients-form"
+                  className="btn btn-primary btn-block"
+                >
+                  ثبت این وعده
+                </button>
               ) : null}
             </div>
-          ) : null}
+          </>
+        ) : null}
 
-          {tab === "ai" ? (
-            <div className="list">
-              {aiItems.length === 0 && !aiLoading ? (
-                <div className="empty-state">
-                  <div className="empty-orb" aria-hidden />
-                  <h3>پیشنهادی آماده نیست</h3>
-                  <p className="muted">تازه‌سازی را بزن یا از کاتالوگ انتخاب کن.</p>
-                </div>
-              ) : (
-                aiItems.map((s) => (
-                  <div key={s.id} className="list-item">
-                    <div>
-                      <div className="item-title">{s.name}</div>
-                      <div className="muted">
-                        {formatNumberFa(s.calories)} کالری · {s.servingLabel}
-                      </div>
-                      <div className="muted">{s.reason}</div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => {
-                        addEntry({
-                          name: s.name,
-                          calories: s.calories,
-                          proteinG: s.proteinG,
-                          carbG: s.carbG,
-                          fatG: s.fatG,
-                          source: "ai",
-                        });
-                        router.push("/today");
-                      }}
-                    >
-                      افزودن
-                    </button>
+        {tab === "ai" ? (
+          <>
+            <div className="log-scroll">
+              <div className="list">
+                {aiItems.length === 0 && !aiLoading ? (
+                  <div className="empty-state">
+                    <div className="empty-orb" aria-hidden />
+                    <h3>پیشنهادی آماده نیست</h3>
+                    <p className="muted">تازه‌سازی را بزن یا از کاتالوگ انتخاب کن.</p>
                   </div>
-                ))
-              )}
+                ) : (
+                  aiItems.map((s) => (
+                    <div key={s.id} className="list-item">
+                      <div>
+                        <div className="item-title">{s.name}</div>
+                        <div className="muted">
+                          {formatNumberFa(s.calories)} کالری · {s.servingLabel}
+                        </div>
+                        <div className="muted">{s.reason}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          addEntry({
+                            name: s.name,
+                            calories: s.calories,
+                            proteinG: s.proteinG,
+                            carbG: s.carbG,
+                            fatG: s.fatG,
+                            source: "ai",
+                          });
+                          router.push("/today");
+                        }}
+                      >
+                        افزودن
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
-          ) : null}
-        </div>
+            <div className="form-actions log-form-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-block"
+                onClick={() => void loadAiSuggestions()}
+                disabled={aiLoading}
+              >
+                {aiLoading ? "در حال پیشنهاد…" : "تازه‌سازی پیشنهادها"}
+              </button>
+            </div>
+          </>
+        ) : null}
       </section>
     </AppShell>
   );

@@ -152,7 +152,7 @@ export default function TodayPage() {
           )}
         </section>
 
-        <div className="stack-gap today-actions">
+        <div className="form-actions today-actions">
           <Link href="/chat" className="btn btn-primary btn-block">
             بپرس از دستیار: شام چی بخورم؟
           </Link>
