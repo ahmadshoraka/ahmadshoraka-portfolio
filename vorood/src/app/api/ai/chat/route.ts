@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { chatFallback } from "@/lib/ai/fallback";
+import { clientKey, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -22,9 +23,12 @@ const bodySchema = z.object({
 /**
  * Nutrition chat endpoint.
  * Contract stays stable when swapping fallback → hosted LLM.
- * Add auth + per-user rate limits before public multi-tenant scale.
+ * Public deploys use a per-IP rate limit; auth can be added later.
  */
 export async function POST(req: Request) {
+  const limited = rateLimit(clientKey(req, "ai-chat"));
+  if (!limited.ok) return rateLimitResponse(limited.retryAfter);
+
   try {
     const json = await req.json();
     const parsed = bodySchema.safeParse(json);
