@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
+import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
+import type { DiaryEntry } from "@/lib/types";
 
 function levelLabel(level: string): string {
   if (level === "beginner") return "مبتدی";
@@ -20,20 +22,45 @@ function sourceLabel(source: string): string {
   return "AI";
 }
 
+type EditDraft = {
+  name: string;
+  calories: NumberValue;
+  proteinG: NumberValue;
+  carbG: NumberValue;
+  fatG: NumberValue;
+};
+
+function draftFromEntry(entry: DiaryEntry): EditDraft {
+  return {
+    name: entry.name,
+    calories: entry.calories,
+    proteinG: entry.proteinG,
+    carbG: entry.carbG,
+    fatG: entry.fatG,
+  };
+}
+
 export default function TodayPage() {
   const router = useRouter();
   const {
     ready,
     profile,
     entriesToday,
+    entriesYesterday,
     eatenCalories,
     remainingCalories,
     eatenProteinG,
     eatenCarbG,
     eatenFatG,
+    updateEntry,
+    copyYesterday,
     removeEntry,
     resetAll,
   } = useVorood();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<EditDraft | null>(null);
+  const [editError, setEditError] = useState("");
+  const [copyNote, setCopyNote] = useState("");
 
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
@@ -49,6 +76,57 @@ export default function TodayPage() {
     Math.round((eatenCalories / Math.max(1, profile.dailyCalorieTarget)) * 100),
   );
   const showMacros = profile.level !== "beginner";
+
+  function startEdit(entry: DiaryEntry) {
+    setEditingId(entry.id);
+    setDraft(draftFromEntry(entry));
+    setEditError("");
+    setCopyNote("");
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setDraft(null);
+    setEditError("");
+  }
+
+  function saveEdit() {
+    if (!editingId || !draft) return;
+    const name = draft.name.trim();
+    const calories = numberOr(draft.calories, Number.NaN);
+    if (!name) {
+      setEditError("نام وعده را بنویس.");
+      return;
+    }
+    if (!Number.isFinite(calories) || calories <= 0) {
+      setEditError("کالری باید بیشتر از صفر باشد.");
+      return;
+    }
+    updateEntry(editingId, {
+      name,
+      calories: Math.round(calories),
+      proteinG: Math.max(0, Math.round(numberOr(draft.proteinG, 0))),
+      carbG: Math.max(0, Math.round(numberOr(draft.carbG, 0))),
+      fatG: Math.max(0, Math.round(numberOr(draft.fatG, 0))),
+    });
+    cancelEdit();
+  }
+
+  function copyMealsFromYesterday() {
+    if (entriesYesterday.length === 0) return;
+    if (
+      entriesToday.length > 0 &&
+      !confirm("وعده‌های دیروز به فهرست امروز اضافه شود؟")
+    ) {
+      return;
+    }
+    const copied = copyYesterday();
+    setCopyNote(
+      copied > 0
+        ? `${formatNumberFa(copied)} وعده از دیروز به امروز اضافه شد.`
+        : "دیروز وعده‌ای برای کپی نبود.",
+    );
+  }
 
   return (
     <AppShell title={`سلام ${profile.name}`}>
@@ -114,38 +192,171 @@ export default function TodayPage() {
         <section className="panel today-meals">
           <div className="section-head">
             <h2>وعده‌های امروز</h2>
-            <Link href="/log" className="link-action">
-              + ثبت غذا
-            </Link>
+            <div className="meal-head-actions">
+              {entriesYesterday.length > 0 ? (
+                <button
+                  type="button"
+                  className="link-action"
+                  onClick={copyMealsFromYesterday}
+                >
+                  کپی از دیروز
+                </button>
+              ) : null}
+              <Link href="/log" className="link-action">
+                + ثبت غذا
+              </Link>
+            </div>
           </div>
+          {copyNote ? <p className="muted meal-copy-note">{copyNote}</p> : null}
           {entriesToday.length === 0 ? (
             <div className="empty-state">
               <div className="empty-orb" aria-hidden />
               <h3>هنوز وعده‌ای ثبت نشده</h3>
-              <p className="muted">اولین غذا را اضافه کن تا بودجه امروز زنده شود.</p>
-              <Link href="/log" className="btn btn-primary btn-sm" style={{ marginTop: "0.5rem" }}>
-                ثبت اولین وعده
-              </Link>
+              <p className="muted">
+                {entriesYesterday.length > 0
+                  ? "می‌توانی وعده‌های دیروز را کپی کنی یا اولین غذا را ثبت کنی."
+                  : "اولین غذا را اضافه کن تا بودجه امروز زنده شود."}
+              </p>
+              <div className="empty-actions">
+                {entriesYesterday.length > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={copyMealsFromYesterday}
+                  >
+                    کپی وعده‌های دیروز
+                  </button>
+                ) : null}
+                <Link href="/log" className="btn btn-primary btn-sm">
+                  ثبت اولین وعده
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="list">
               {entriesToday.map((e) => (
-                <div key={e.id} className="list-item">
-                  <div>
-                    <div className="item-title">{e.name}</div>
-                    <div className="muted">
-                      {formatNumberFa(e.calories)} کالری
-                      <span className="badge">{sourceLabel(e.source)}</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="danger-text"
-                    aria-label={`حذف ${e.name}`}
-                    onClick={() => removeEntry(e.id)}
-                  >
-                    حذف
-                  </button>
+                <div
+                  key={e.id}
+                  className={editingId === e.id ? "list-item meal-item editing" : "list-item meal-item"}
+                >
+                  {editingId === e.id && draft ? (
+                    <form
+                      className="meal-edit stack-gap"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        saveEdit();
+                      }}
+                    >
+                      <div className="field">
+                        <label htmlFor={`edit-name-${e.id}`}>نام وعده</label>
+                        <input
+                          id={`edit-name-${e.id}`}
+                          value={draft.name}
+                          onChange={(event) =>
+                            setDraft((prev) =>
+                              prev ? { ...prev, name: event.target.value } : prev,
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`edit-cal-${e.id}`}>کالری</label>
+                        <NumberInput
+                          id={`edit-cal-${e.id}`}
+                          min={1}
+                          value={draft.calories}
+                          onChange={(value) =>
+                            setDraft((prev) => (prev ? { ...prev, calories: value } : prev))
+                          }
+                          inputMode="numeric"
+                        />
+                      </div>
+                      {showMacros ? (
+                        <div className="meal-edit-macros">
+                          <div className="field">
+                            <label htmlFor={`edit-p-${e.id}`}>پروتئین</label>
+                            <NumberInput
+                              id={`edit-p-${e.id}`}
+                              min={0}
+                              value={draft.proteinG}
+                              onChange={(value) =>
+                                setDraft((prev) => (prev ? { ...prev, proteinG: value } : prev))
+                              }
+                              inputMode="numeric"
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor={`edit-c-${e.id}`}>کرب</label>
+                            <NumberInput
+                              id={`edit-c-${e.id}`}
+                              min={0}
+                              value={draft.carbG}
+                              onChange={(value) =>
+                                setDraft((prev) => (prev ? { ...prev, carbG: value } : prev))
+                              }
+                              inputMode="numeric"
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor={`edit-f-${e.id}`}>چربی</label>
+                            <NumberInput
+                              id={`edit-f-${e.id}`}
+                              min={0}
+                              value={draft.fatG}
+                              onChange={(value) =>
+                                setDraft((prev) => (prev ? { ...prev, fatG: value } : prev))
+                              }
+                              inputMode="numeric"
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+                      {editError ? <p className="budget-note warn">{editError}</p> : null}
+                      <div className="meal-edit-actions">
+                        <button type="submit" className="btn btn-primary btn-sm">
+                          ذخیره
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={cancelEdit}
+                        >
+                          انصراف
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div>
+                        <div className="item-title">{e.name}</div>
+                        <div className="muted">
+                          {formatNumberFa(e.calories)} کالری
+                          <span className="badge">{sourceLabel(e.source)}</span>
+                        </div>
+                      </div>
+                      <div className="meal-actions">
+                        <button
+                          type="button"
+                          className="link-action"
+                          aria-label={`ویرایش ${e.name}`}
+                          onClick={() => startEdit(e)}
+                        >
+                          ویرایش
+                        </button>
+                        <button
+                          type="button"
+                          className="danger-text"
+                          aria-label={`حذف ${e.name}`}
+                          onClick={() => {
+                            if (editingId === e.id) cancelEdit();
+                            removeEntry(e.id);
+                          }}
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
