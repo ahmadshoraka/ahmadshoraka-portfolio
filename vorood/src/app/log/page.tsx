@@ -268,15 +268,7 @@ function LogPageInner() {
             <div className="edit-banner">
               <p className="muted" style={{ margin: 0 }}>
                 {editingEntry
-                  ? `در حال ویرایش «${editingEntry.name}» در تب ${
-                      editingEntry.source === "manual"
-                        ? "دستی"
-                        : editingEntry.source === "ingredients"
-                          ? "مواد"
-                          : editingEntry.source === "ai"
-                            ? "AI"
-                            : "کاتالوگ"
-                    }.`
+                  ? `در حال ویرایش «${editingEntry.name}». از همین تب‌ها مقدار را عوض کن یا جایگزین انتخاب کن.`
                   : "وعده برای ویرایش پیدا نشد."}
               </p>
               <Link href="/today" className="link-action">
