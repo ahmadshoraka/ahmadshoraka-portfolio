@@ -367,7 +367,6 @@ export default function TodayPage() {
           <Link href="/chat" className="btn btn-primary btn-block">
             بپرس از دستیار: شام چی بخورم؟
           </Link>
-          
         </div>
       </div>
     </AppShell>
