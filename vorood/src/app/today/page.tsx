@@ -367,18 +367,6 @@ export default function TodayPage() {
           <Link href="/chat" className="btn btn-primary btn-block">
             بپرس از دستیار: شام چی بخورم؟
           </Link>
-          <button
-            type="button"
-            className="quiet-link"
-            onClick={() => {
-              if (confirm("پروفایل و داده‌های این دستگاه پاک شود؟")) {
-                resetAll();
-                router.replace("/");
-              }
-            }}
-          >
-            ریست داده‌های این دستگاه
-          </button>
         </div>
       </div>
     </AppShell>
