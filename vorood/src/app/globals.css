@@ -499,7 +499,6 @@ textarea {
 
 .meal-head-actions,
 .meal-actions,
-.meal-edit-actions,
 .empty-actions {
   display: flex;
   align-items: center;
@@ -507,27 +506,19 @@ textarea {
   flex-wrap: wrap;
 }
 
-.meal-item.editing {
-  display: block;
-  padding-block: 0.85rem;
-}
-
-.meal-edit {
-  width: 100%;
-}
-
-.meal-edit-macros {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.55rem;
-}
-
 .meal-copy-note {
   margin: 0 0 0.55rem;
 }
 
-.today-meals .list-item.editing {
-  grid-column: 1 / -1;
+.edit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.55rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.85rem;
+  background: rgba(46, 107, 74, 0.08);
 }
 
 .item-title {

@@ -4,10 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
-import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
-import type { DiaryEntry } from "@/lib/types";
 
 function levelLabel(level: string): string {
   if (level === "beginner") return "مبتدی";
@@ -22,24 +20,6 @@ function sourceLabel(source: string): string {
   return "AI";
 }
 
-type EditDraft = {
-  name: string;
-  calories: NumberValue;
-  proteinG: NumberValue;
-  carbG: NumberValue;
-  fatG: NumberValue;
-};
-
-function draftFromEntry(entry: DiaryEntry): EditDraft {
-  return {
-    name: entry.name,
-    calories: entry.calories,
-    proteinG: entry.proteinG,
-    carbG: entry.carbG,
-    fatG: entry.fatG,
-  };
-}
-
 export default function TodayPage() {
   const router = useRouter();
   const {
@@ -52,13 +32,9 @@ export default function TodayPage() {
     eatenProteinG,
     eatenCarbG,
     eatenFatG,
-    updateEntry,
     copyYesterday,
     removeEntry,
   } = useVorood();
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<EditDraft | null>(null);
-  const [editError, setEditError] = useState("");
   const [copyNote, setCopyNote] = useState("");
 
   useEffect(() => {
@@ -75,41 +51,6 @@ export default function TodayPage() {
     Math.round((eatenCalories / Math.max(1, profile.dailyCalorieTarget)) * 100),
   );
   const showMacros = profile.level !== "beginner";
-
-  function startEdit(entry: DiaryEntry) {
-    setEditingId(entry.id);
-    setDraft(draftFromEntry(entry));
-    setEditError("");
-    setCopyNote("");
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setDraft(null);
-    setEditError("");
-  }
-
-  function saveEdit() {
-    if (!editingId || !draft) return;
-    const name = draft.name.trim();
-    const calories = numberOr(draft.calories, Number.NaN);
-    if (!name) {
-      setEditError("نام وعده را بنویس.");
-      return;
-    }
-    if (!Number.isFinite(calories) || calories <= 0) {
-      setEditError("کالری باید بیشتر از صفر باشد.");
-      return;
-    }
-    updateEntry(editingId, {
-      name,
-      calories: Math.round(calories),
-      proteinG: Math.max(0, Math.round(numberOr(draft.proteinG, 0))),
-      carbG: Math.max(0, Math.round(numberOr(draft.carbG, 0))),
-      fatG: Math.max(0, Math.round(numberOr(draft.fatG, 0))),
-    });
-    cancelEdit();
-  }
 
   function copyMealsFromYesterday() {
     if (entriesYesterday.length === 0) return;
@@ -234,128 +175,31 @@ export default function TodayPage() {
           ) : (
             <div className="list">
               {entriesToday.map((e) => (
-                <div
-                  key={e.id}
-                  className={editingId === e.id ? "list-item meal-item editing" : "list-item meal-item"}
-                >
-                  {editingId === e.id && draft ? (
-                    <form
-                      className="meal-edit stack-gap"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        saveEdit();
-                      }}
+                <div key={e.id} className="list-item meal-item">
+                  <div>
+                    <div className="item-title">{e.name}</div>
+                    <div className="muted">
+                      {formatNumberFa(e.calories)} کالری
+                      <span className="badge">{sourceLabel(e.source)}</span>
+                    </div>
+                  </div>
+                  <div className="meal-actions">
+                    <Link
+                      href={`/log?edit=${encodeURIComponent(e.id)}`}
+                      className="link-action"
+                      aria-label={`ویرایش ${e.name}`}
                     >
-                      <div className="field">
-                        <label htmlFor={`edit-name-${e.id}`}>نام وعده</label>
-                        <input
-                          id={`edit-name-${e.id}`}
-                          value={draft.name}
-                          onChange={(event) =>
-                            setDraft((prev) =>
-                              prev ? { ...prev, name: event.target.value } : prev,
-                            )
-                          }
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor={`edit-cal-${e.id}`}>کالری</label>
-                        <NumberInput
-                          id={`edit-cal-${e.id}`}
-                          min={1}
-                          value={draft.calories}
-                          onChange={(value) =>
-                            setDraft((prev) => (prev ? { ...prev, calories: value } : prev))
-                          }
-                          inputMode="numeric"
-                        />
-                      </div>
-                      {showMacros ? (
-                        <div className="meal-edit-macros">
-                          <div className="field">
-                            <label htmlFor={`edit-p-${e.id}`}>پروتئین</label>
-                            <NumberInput
-                              id={`edit-p-${e.id}`}
-                              min={0}
-                              value={draft.proteinG}
-                              onChange={(value) =>
-                                setDraft((prev) => (prev ? { ...prev, proteinG: value } : prev))
-                              }
-                              inputMode="numeric"
-                            />
-                          </div>
-                          <div className="field">
-                            <label htmlFor={`edit-c-${e.id}`}>کرب</label>
-                            <NumberInput
-                              id={`edit-c-${e.id}`}
-                              min={0}
-                              value={draft.carbG}
-                              onChange={(value) =>
-                                setDraft((prev) => (prev ? { ...prev, carbG: value } : prev))
-                              }
-                              inputMode="numeric"
-                            />
-                          </div>
-                          <div className="field">
-                            <label htmlFor={`edit-f-${e.id}`}>چربی</label>
-                            <NumberInput
-                              id={`edit-f-${e.id}`}
-                              min={0}
-                              value={draft.fatG}
-                              onChange={(value) =>
-                                setDraft((prev) => (prev ? { ...prev, fatG: value } : prev))
-                              }
-                              inputMode="numeric"
-                            />
-                          </div>
-                        </div>
-                      ) : null}
-                      {editError ? <p className="budget-note warn">{editError}</p> : null}
-                      <div className="meal-edit-actions">
-                        <button type="submit" className="btn btn-primary btn-sm">
-                          ذخیره
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={cancelEdit}
-                        >
-                          انصراف
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <>
-                      <div>
-                        <div className="item-title">{e.name}</div>
-                        <div className="muted">
-                          {formatNumberFa(e.calories)} کالری
-                          <span className="badge">{sourceLabel(e.source)}</span>
-                        </div>
-                      </div>
-                      <div className="meal-actions">
-                        <button
-                          type="button"
-                          className="link-action"
-                          aria-label={`ویرایش ${e.name}`}
-                          onClick={() => startEdit(e)}
-                        >
-                          ویرایش
-                        </button>
-                        <button
-                          type="button"
-                          className="danger-text"
-                          aria-label={`حذف ${e.name}`}
-                          onClick={() => {
-                            if (editingId === e.id) cancelEdit();
-                            removeEntry(e.id);
-                          }}
-                        >
-                          حذف
-                        </button>
-                      </div>
-                    </>
-                  )}
+                      ویرایش
+                    </Link>
+                    <button
+                      type="button"
+                      className="danger-text"
+                      aria-label={`حذف ${e.name}`}
+                      onClick={() => removeEntry(e.id)}
+                    >
+                      حذف
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

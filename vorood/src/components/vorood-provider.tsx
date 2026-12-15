@@ -55,7 +55,9 @@ type VoroodContextValue = {
   addEntry: (entry: Omit<DiaryEntry, "id" | "dateKey" | "createdAt"> & { dateKey?: string }) => void;
   updateEntry: (
     id: string,
-    patch: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG">,
+    patch: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG"> & {
+      source?: DiaryEntrySource;
+    },
   ) => void;
   copyYesterday: () => number;
   removeEntry: (id: string) => void;
@@ -145,7 +147,9 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
   const updateEntry = useCallback(
     (
       id: string,
-      patch: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG">,
+      patch: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG"> & {
+        source?: DiaryEntrySource;
+      },
     ) => {
       setDiary((prev) => {
         const merged = prev.map((entry) =>
@@ -157,6 +161,7 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
                 proteinG: patch.proteinG,
                 carbG: patch.carbG,
                 fatG: patch.fatG,
+                source: patch.source ?? entry.source,
               }
             : entry,
         );

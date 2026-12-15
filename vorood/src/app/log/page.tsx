@@ -1,12 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
 import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
 import { FOOD_CATALOG, searchFoods } from "@/lib/foods/seed-ir";
+import type { DiaryEntry, DiaryEntrySource } from "@/lib/types";
 
 type Tab = "catalog" | "manual" | "ingredients" | "ai";
 
@@ -29,10 +31,25 @@ type IngredientLineView = {
   calories: number;
 };
 
-export default function LogPage() {
+function sourceToTab(source: DiaryEntrySource): Tab {
+  if (source === "manual") return "manual";
+  if (source === "ingredients") return "ingredients";
+  if (source === "ai") return "ai";
+  return "catalog";
+}
+
+function LogPageInner() {
   const router = useRouter();
-  const { ready, profile, remainingCalories, addEntry } = useVorood();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("edit");
+  const { ready, profile, remainingCalories, entriesToday, addEntry, updateEntry } = useVorood();
+  const editingEntry = useMemo(
+    () => (editId ? entriesToday.find((entry) => entry.id === editId) ?? null : null),
+    [editId, entriesToday],
+  );
+  const isEditing = Boolean(editId);
   const [tab, setTab] = useState<Tab>("catalog");
+  const [editHydrated, setEditHydrated] = useState(false);
   const [query, setQuery] = useState("");
   const [manualName, setManualName] = useState("");
   const [manualCal, setManualCal] = useState<NumberValue>(200);
@@ -57,6 +74,60 @@ export default function LogPage() {
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
   }, [ready, profile, router]);
+
+  useEffect(() => {
+    setEditHydrated(false);
+  }, [editId]);
+
+  useEffect(() => {
+    if (!ready || !editId || editHydrated) return;
+    if (!editingEntry) {
+      setError("این وعده برای ویرایش پیدا نشد.");
+      setEditHydrated(true);
+      return;
+    }
+    const nextTab = sourceToTab(editingEntry.source);
+    setTab(nextTab);
+    setError("");
+    if (nextTab === "manual") {
+      setManualName(editingEntry.name);
+      setManualCal(editingEntry.calories);
+      setManualP(editingEntry.proteinG);
+      setManualC(editingEntry.carbG);
+      setManualF(editingEntry.fatG);
+    }
+    if (nextTab === "ingredients") {
+      setIngredientsName(editingEntry.name);
+      setEstName(editingEntry.name);
+      setEstCal(editingEntry.calories);
+      setEstP(editingEntry.proteinG);
+      setEstC(editingEntry.carbG);
+      setEstF(editingEntry.fatG);
+      setIngredientLines([]);
+      setIngredientsText("");
+      setHasEstimate(true);
+    }
+    if (nextTab === "catalog") {
+      setQuery(editingEntry.name);
+    }
+    setEditHydrated(true);
+  }, [ready, editId, editingEntry, editHydrated]);
+
+  function finishSave() {
+    router.push("/today");
+  }
+
+  function saveEntryValues(
+    values: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG">,
+    source: DiaryEntrySource,
+  ) {
+    if (editingEntry) {
+      updateEntry(editingEntry.id, { ...values, source });
+    } else {
+      addEntry({ ...values, source });
+    }
+    finishSave();
+  }
 
   const foods = useMemo(() => searchFoods(query), [query]);
   const catalogItems = query ? foods : FOOD_CATALOG;
@@ -157,33 +228,35 @@ export default function LogPage() {
   function submitManual(e: FormEvent) {
     e.preventDefault();
     if (!manualName.trim()) return;
-    addEntry({
-      name: manualName.trim(),
-      calories: numberOr(manualCal, 0),
-      proteinG: numberOr(manualP, 0),
-      carbG: numberOr(manualC, 0),
-      fatG: numberOr(manualF, 0),
-      source: "manual",
-    });
-    router.push("/today");
+    saveEntryValues(
+      {
+        name: manualName.trim(),
+        calories: numberOr(manualCal, 0),
+        proteinG: numberOr(manualP, 0),
+        carbG: numberOr(manualC, 0),
+        fatG: numberOr(manualF, 0),
+      },
+      "manual",
+    );
   }
 
   function submitIngredients(e: FormEvent) {
     e.preventDefault();
     const name = estName.trim() || "غذای خانگی";
-    addEntry({
-      name,
-      calories: numberOr(estCal, 0),
-      proteinG: numberOr(estP, 0),
-      carbG: numberOr(estC, 0),
-      fatG: numberOr(estF, 0),
-      source: "ingredients",
-    });
-    router.push("/today");
+    saveEntryValues(
+      {
+        name,
+        calories: numberOr(estCal, 0),
+        proteinG: numberOr(estP, 0),
+        carbG: numberOr(estC, 0),
+        fatG: numberOr(estF, 0),
+      },
+      "ingredients",
+    );
   }
 
   return (
-    <AppShell title="ثبت غذا" variant="log">
+    <AppShell title={isEditing ? "ویرایش وعده" : "ثبت غذا"} variant="log">
       <section className={isFormTab ? "panel log-panel log-form-mode" : "panel log-panel"}>
         <div className="log-sticky">
           <p className={overBudget ? "budget-note warn" : "muted"} style={{ marginTop: 0 }}>
@@ -191,6 +264,26 @@ export default function LogPage() {
               ? `${formatNumberFa(Math.abs(remainingCalories))} کالری بیش از هدف`
               : `مانده امروز: ${formatNumberFa(remainingCalories)} کالری`}
           </p>
+          {isEditing ? (
+            <div className="edit-banner">
+              <p className="muted" style={{ margin: 0 }}>
+                {editingEntry
+                  ? `در حال ویرایش «${editingEntry.name}» در تب ${
+                      editingEntry.source === "manual"
+                        ? "دستی"
+                        : editingEntry.source === "ingredients"
+                          ? "مواد"
+                          : editingEntry.source === "ai"
+                            ? "AI"
+                            : "کاتالوگ"
+                    }.`
+                  : "وعده برای ویرایش پیدا نشد."}
+              </p>
+              <Link href="/today" className="link-action">
+                انصراف
+              </Link>
+            </div>
+          ) : null}
           <div className="tabs" role="tablist">
             {(
               [
@@ -204,6 +297,7 @@ export default function LogPage() {
                 key={id}
                 type="button"
                 role="tab"
+                aria-selected={tab === id}
                 className={tab === id ? "tab active" : "tab"}
                 onClick={() => {
                   setTab(id);
@@ -276,18 +370,19 @@ export default function LogPage() {
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={() => {
-                        addEntry({
-                          name: f.nameFa,
-                          calories: f.calories,
-                          proteinG: f.proteinG,
-                          carbG: f.carbG,
-                          fatG: f.fatG,
-                          source: "catalog",
-                        });
-                        router.push("/today");
+                        saveEntryValues(
+                          {
+                            name: f.nameFa,
+                            calories: f.calories,
+                            proteinG: f.proteinG,
+                            carbG: f.carbG,
+                            fatG: f.fatG,
+                          },
+                          "catalog",
+                        );
                       }}
                     >
-                      افزودن
+                      {isEditing ? "جایگزین" : "افزودن"}
                     </button>
                   </div>
                 ))
@@ -359,7 +454,7 @@ export default function LogPage() {
             </div>
             <div className="form-actions log-form-actions">
               <button type="submit" form="manual-form" className="btn btn-primary btn-block">
-                ثبت دستی
+                {isEditing ? "ذخیره تغییرات" : "ثبت دستی"}
               </button>
             </div>
           </>
@@ -491,7 +586,7 @@ export default function LogPage() {
                   form="ingredients-form"
                   className="btn btn-primary btn-block"
                 >
-                  ثبت این وعده
+                  {isEditing ? "ذخیره تغییرات" : "ثبت این وعده"}
                 </button>
               ) : null}
             </div>
@@ -522,18 +617,19 @@ export default function LogPage() {
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => {
-                          addEntry({
-                            name: s.name,
-                            calories: s.calories,
-                            proteinG: s.proteinG,
-                            carbG: s.carbG,
-                            fatG: s.fatG,
-                            source: "ai",
-                          });
-                          router.push("/today");
+                          saveEntryValues(
+                            {
+                              name: s.name,
+                              calories: s.calories,
+                              proteinG: s.proteinG,
+                              carbG: s.carbG,
+                              fatG: s.fatG,
+                            },
+                            "ai",
+                          );
                         }}
                       >
-                        افزودن
+                        {isEditing ? "جایگزین" : "افزودن"}
                       </button>
                     </div>
                   ))
@@ -554,5 +650,13 @@ export default function LogPage() {
         ) : null}
       </section>
     </AppShell>
+  );
+}
+
+export default function LogPage() {
+  return (
+    <Suspense fallback={<div className="loading-screen">در حال آماده‌سازی ثبت غذا…</div>}>
+      <LogPageInner />
+    </Suspense>
   );
 }

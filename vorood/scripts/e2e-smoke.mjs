@@ -165,12 +165,19 @@ await page.screenshot({
   fullPage: true,
 });
 
-// #7: edit a logged meal, then copy yesterday's meals onto today
-await page.getByRole("button", { name: "ویرایش تخم‌مرغ آب‌پز" }).click();
-await page.getByLabel("نام وعده").fill("تخم‌مرغ آب‌پز");
-await page.getByLabel("کالری").fill("90");
+// #7: edit opens the matching log tab, then copy yesterday's meals onto today
+await page.getByRole("link", { name: "ویرایش تخم‌مرغ آب‌پز" }).click();
+await page.waitForURL(/\/log\?edit=/);
+await page.getByRole("tab", { name: "کاتالوگ", selected: true }).waitFor({ timeout: 5000 });
+await page.getByText("در حال ویرایش").waitFor({ timeout: 5000 });
+await page.getByRole("button", { name: "جایگزین" }).first().waitFor({ timeout: 5000 });
 await page.screenshot({ path: path.join(outDir, "vorood-e2e-edit-meal.png") });
-await page.getByRole("button", { name: "ذخیره" }).click();
+await page.getByRole("tab", { name: "دستی" }).click();
+await page.getByLabel("نام غذا").fill("تخم‌مرغ آب‌پز");
+await page.getByLabel("کالری").fill("90");
+await page.screenshot({ path: path.join(outDir, "vorood-e2e-edit-manual.png") });
+await page.getByRole("button", { name: "ذخیره تغییرات" }).click();
+await page.waitForURL("**/today");
 const editedEgg = page.locator(".list-item").filter({ hasText: "تخم‌مرغ آب‌پز" });
 await editedEgg.waitFor({ timeout: 5000 });
 const editedEggText = await editedEgg.innerText();
