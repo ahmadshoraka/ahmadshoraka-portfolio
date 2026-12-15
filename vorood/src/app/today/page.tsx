@@ -55,7 +55,6 @@ export default function TodayPage() {
     updateEntry,
     copyYesterday,
     removeEntry,
-    resetAll,
   } = useVorood();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EditDraft | null>(null);
