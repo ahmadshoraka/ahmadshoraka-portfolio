@@ -186,18 +186,48 @@ export default function TodayPage() {
                   <div className="meal-actions">
                     <Link
                       href={`/log?edit=${encodeURIComponent(e.id)}`}
-                      className="link-action"
+                      className="icon-action"
                       aria-label={`ویرایش ${e.name}`}
+                      title="ویرایش"
+                      data-tooltip="ویرایش"
                     >
-                      ویرایش
+                      <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+                        <path
+                          d="M5 19h3.2L18.4 8.8a1.8 1.8 0 0 0 0-2.55l-.65-.65a1.8 1.8 0 0 0-2.55 0L5 15.8V19Z"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M13.5 7.5 16.5 10.5"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                        />
+                      </svg>
                     </Link>
                     <button
                       type="button"
-                      className="danger-text"
+                      className="icon-action danger"
                       aria-label={`حذف ${e.name}`}
+                      title="حذف"
+                      data-tooltip="حذف"
                       onClick={() => removeEntry(e.id)}
                     >
-                      حذف
+                      <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+                        <path
+                          d="M6 8h12M9.5 8V6.8A1.8 1.8 0 0 1 11.3 5h1.4A1.8 1.8 0 0 1 14.5 6.8V8M9 11.5v5M12 11.5v5M15 11.5v5"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M7.5 8 8.2 18.2A1.8 1.8 0 0 0 10 20h4a1.8 1.8 0 0 0 1.8-1.8L16.5 8"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
                     </button>
                   </div>
                 </div>
