@@ -506,6 +506,74 @@ textarea {
   flex-wrap: wrap;
 }
 
+.icon-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0;
+  border: none;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--leaf);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.icon-action svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.icon-action.danger {
+  color: var(--danger);
+}
+
+.icon-action:hover,
+.icon-action:focus-visible {
+  background: rgba(46, 107, 74, 0.1);
+}
+
+.icon-action.danger:hover,
+.icon-action.danger:focus-visible {
+  background: rgba(176, 48, 48, 0.1);
+}
+
+.icon-action:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+}
+
+.icon-action[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 0.35rem);
+  left: 50%;
+  transform: translateX(-50%) translateY(0.15rem);
+  padding: 0.28rem 0.55rem;
+  border-radius: 0.45rem;
+  background: rgba(28, 48, 38, 0.92);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 5;
+}
+
+.icon-action[data-tooltip]:hover::after,
+.icon-action[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
 .meal-copy-note {
   margin: 0 0 0.55rem;
 }
