@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { computeDailyTargets, todayKey } from "@/lib/calories";
+import { computeDailyTargets, shiftDateKey, todayKey } from "@/lib/calories";
 import {
   clearProfile,
   loadDiary,
@@ -44,6 +44,7 @@ type VoroodContextValue = {
   ready: boolean;
   profile: UserProfile | null;
   entriesToday: DiaryEntry[];
+  entriesYesterday: DiaryEntry[];
   eatenCalories: number;
   remainingCalories: number;
   eatenProteinG: number;
@@ -52,6 +53,13 @@ type VoroodContextValue = {
   chat: ChatMessage[];
   completeOnboarding: (input: OnboardingInput) => void;
   addEntry: (entry: Omit<DiaryEntry, "id" | "dateKey" | "createdAt"> & { dateKey?: string }) => void;
+  updateEntry: (
+    id: string,
+    patch: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG"> & {
+      source?: DiaryEntrySource;
+    },
+  ) => void;
+  copyYesterday: () => number;
   removeEntry: (id: string) => void;
   resetAll: voidFn;
   appendChat: (role: ChatMessage["role"], content: string) => void;
@@ -79,9 +87,14 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const dateKey = todayKey();
+  const yesterdayKey = shiftDateKey(dateKey, -1);
   const entriesToday = useMemo(
     () => diary.filter((e) => e.dateKey === dateKey),
     [diary, dateKey],
+  );
+  const entriesYesterday = useMemo(
+    () => diary.filter((e) => e.dateKey === yesterdayKey),
+    [diary, yesterdayKey],
   );
 
   const eatenCalories = entriesToday.reduce((s, e) => s + e.calories, 0);
@@ -131,6 +144,55 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const updateEntry = useCallback(
+    (
+      id: string,
+      patch: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG"> & {
+        source?: DiaryEntrySource;
+      },
+    ) => {
+      setDiary((prev) => {
+        const merged = prev.map((entry) =>
+          entry.id === id
+            ? {
+                ...entry,
+                name: patch.name,
+                calories: patch.calories,
+                proteinG: patch.proteinG,
+                carbG: patch.carbG,
+                fatG: patch.fatG,
+                source: patch.source ?? entry.source,
+              }
+            : entry,
+        );
+        saveDiary(merged);
+        return merged;
+      });
+    },
+    [],
+  );
+
+  const copyYesterday = useCallback(() => {
+    const sourceKey = shiftDateKey(todayKey(), -1);
+    let copied = 0;
+    setDiary((prev) => {
+      const yesterday = prev.filter((entry) => entry.dateKey === sourceKey);
+      copied = yesterday.length;
+      if (copied === 0) return prev;
+      const now = new Date().toISOString();
+      const copies = yesterday.map((entry) => ({
+        ...entry,
+        id: uid("ent"),
+        dateKey: todayKey(),
+        createdAt: now,
+      }));
+      const merged = [...copies, ...prev].slice(0, 2000);
+      saveDiary(merged);
+      return merged;
+    });
+    return copied;
+  }, []);
+
   const removeEntry = useCallback((id: string) => {
     setDiary((prev) => {
       const merged = prev.filter((e) => e.id !== id);
@@ -168,6 +230,7 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     ready,
     profile,
     entriesToday,
+    entriesYesterday,
     eatenCalories,
     remainingCalories,
     eatenProteinG,
@@ -176,6 +239,8 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     chat,
     completeOnboarding,
     addEntry,
+    updateEntry,
+    copyYesterday,
     removeEntry,
     resetAll,
     appendChat,

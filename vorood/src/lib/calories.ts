@@ -70,6 +70,16 @@ export function todayKey(timeZone = "Asia/Tehran"): string {
   }).format(new Date());
 }
 
+/** Shift a YYYY-MM-DD key by whole calendar days. */
+export function shiftDateKey(dateKey: string, days: number): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  const yyyy = shifted.getUTCFullYear();
+  const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 export function formatNumberFa(value: number): string {
   return new Intl.NumberFormat("fa-IR").format(Math.round(value));
 }

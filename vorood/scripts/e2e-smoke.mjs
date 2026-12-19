@@ -165,6 +165,63 @@ await page.screenshot({
   fullPage: true,
 });
 
+// #7: edit opens the matching log tab, then copy yesterday's meals onto today
+await page.getByRole("link", { name: "ویرایش تخم‌مرغ آب‌پز" }).click();
+await page.waitForURL(/\/log\?edit=/);
+await page.getByRole("tab", { name: "کاتالوگ", selected: true }).waitFor({ timeout: 5000 });
+await page.getByText("در حال ویرایش").waitFor({ timeout: 5000 });
+await page.getByRole("button", { name: "جایگزین" }).first().waitFor({ timeout: 5000 });
+await page.screenshot({ path: path.join(outDir, "vorood-e2e-edit-meal.png") });
+await page.getByRole("tab", { name: "دستی" }).click();
+await page.getByLabel("نام غذا").fill("تخم‌مرغ آب‌پز");
+await page.getByLabel("کالری").fill("90");
+await page.screenshot({ path: path.join(outDir, "vorood-e2e-edit-manual.png") });
+await page.getByRole("button", { name: "ذخیره تغییرات" }).click();
+await page.waitForURL("**/today");
+const editedEgg = page.locator(".list-item").filter({ hasText: "تخم‌مرغ آب‌پز" });
+await editedEgg.waitFor({ timeout: 5000 });
+const editedEggText = await editedEgg.innerText();
+if (!editedEggText.includes("۹۰") && !editedEggText.includes("90")) {
+  console.error("FAIL: edited meal calories not reflected", editedEggText);
+  process.exit(1);
+}
+
+await page.evaluate(() => {
+  const key = "vorood.diary.v1";
+  const diary = JSON.parse(localStorage.getItem(key) || "[]");
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const [year, month, day] = today.split("-").map(Number);
+  const yesterdayDate = new Date(Date.UTC(year, month - 1, day - 1));
+  const yesterday = `${yesterdayDate.getUTCFullYear()}-${String(yesterdayDate.getUTCMonth() + 1).padStart(2, "0")}-${String(yesterdayDate.getUTCDate()).padStart(2, "0")}`;
+  diary.unshift({
+    id: "ent_yesterday_test",
+    dateKey: yesterday,
+    name: "نان و پنیر",
+    calories: 220,
+    proteinG: 10,
+    carbG: 28,
+    fatG: 8,
+    source: "manual",
+    createdAt: new Date().toISOString(),
+  });
+  localStorage.setItem(key, JSON.stringify(diary));
+});
+await page.reload({ waitUntil: "networkidle" });
+page.once("dialog", (dialog) => dialog.accept());
+await page.getByRole("button", { name: "کپی از دیروز" }).click();
+await page.getByText("نان و پنیر").waitFor({ timeout: 5000 });
+await page.screenshot({ path: path.join(outDir, "vorood-e2e-copy-yesterday.png") });
+const copiedMeal = await page.locator(".list-item").filter({ hasText: "نان و پنیر" }).count();
+if (copiedMeal < 1) {
+  console.error("FAIL: yesterday meal was not copied");
+  process.exit(1);
+}
+
 await nav().getByRole("link", { name: "ثبت غذا" }).click();
 await page.waitForURL("**/log");
 await page.getByRole("tab", { name: "AI" }).click();

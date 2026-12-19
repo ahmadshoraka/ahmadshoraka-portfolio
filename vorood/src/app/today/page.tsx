@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
@@ -26,14 +26,16 @@ export default function TodayPage() {
     ready,
     profile,
     entriesToday,
+    entriesYesterday,
     eatenCalories,
     remainingCalories,
     eatenProteinG,
     eatenCarbG,
     eatenFatG,
+    copyYesterday,
     removeEntry,
-    resetAll,
   } = useVorood();
+  const [copyNote, setCopyNote] = useState("");
 
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
@@ -49,6 +51,22 @@ export default function TodayPage() {
     Math.round((eatenCalories / Math.max(1, profile.dailyCalorieTarget)) * 100),
   );
   const showMacros = profile.level !== "beginner";
+
+  function copyMealsFromYesterday() {
+    if (entriesYesterday.length === 0) return;
+    if (
+      entriesToday.length > 0 &&
+      !confirm("وعده‌های دیروز به فهرست امروز اضافه شود؟")
+    ) {
+      return;
+    }
+    const copied = copyYesterday();
+    setCopyNote(
+      copied > 0
+        ? `${formatNumberFa(copied)} وعده از دیروز به امروز اضافه شد.`
+        : "دیروز وعده‌ای برای کپی نبود.",
+    );
+  }
 
   return (
     <AppShell title={`سلام ${profile.name}`}>
@@ -114,23 +132,50 @@ export default function TodayPage() {
         <section className="panel today-meals">
           <div className="section-head">
             <h2>وعده‌های امروز</h2>
-            <Link href="/log" className="link-action">
-              + ثبت غذا
-            </Link>
+            <div className="meal-head-actions">
+              {entriesYesterday.length > 0 ? (
+                <button
+                  type="button"
+                  className="link-action"
+                  onClick={copyMealsFromYesterday}
+                >
+                  کپی از دیروز
+                </button>
+              ) : null}
+              <Link href="/log" className="link-action">
+                + ثبت غذا
+              </Link>
+            </div>
           </div>
+          {copyNote ? <p className="muted meal-copy-note">{copyNote}</p> : null}
           {entriesToday.length === 0 ? (
             <div className="empty-state">
               <div className="empty-orb" aria-hidden />
               <h3>هنوز وعده‌ای ثبت نشده</h3>
-              <p className="muted">اولین غذا را اضافه کن تا بودجه امروز زنده شود.</p>
-              <Link href="/log" className="btn btn-primary btn-sm" style={{ marginTop: "0.5rem" }}>
-                ثبت اولین وعده
-              </Link>
+              <p className="muted">
+                {entriesYesterday.length > 0
+                  ? "می‌توانی وعده‌های دیروز را کپی کنی یا اولین غذا را ثبت کنی."
+                  : "اولین غذا را اضافه کن تا بودجه امروز زنده شود."}
+              </p>
+              <div className="empty-actions">
+                {entriesYesterday.length > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={copyMealsFromYesterday}
+                  >
+                    کپی وعده‌های دیروز
+                  </button>
+                ) : null}
+                <Link href="/log" className="btn btn-primary btn-sm">
+                  ثبت اولین وعده
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="list">
               {entriesToday.map((e) => (
-                <div key={e.id} className="list-item">
+                <div key={e.id} className="list-item meal-item">
                   <div>
                     <div className="item-title">{e.name}</div>
                     <div className="muted">
@@ -138,14 +183,23 @@ export default function TodayPage() {
                       <span className="badge">{sourceLabel(e.source)}</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="danger-text"
-                    aria-label={`حذف ${e.name}`}
-                    onClick={() => removeEntry(e.id)}
-                  >
-                    حذف
-                  </button>
+                  <div className="meal-actions">
+                    <Link
+                      href={`/log?edit=${encodeURIComponent(e.id)}`}
+                      className="link-action"
+                      aria-label={`ویرایش ${e.name}`}
+                    >
+                      ویرایش
+                    </Link>
+                    <button
+                      type="button"
+                      className="danger-text"
+                      aria-label={`حذف ${e.name}`}
+                      onClick={() => removeEntry(e.id)}
+                    >
+                      حذف
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -156,7 +210,6 @@ export default function TodayPage() {
           <Link href="/chat" className="btn btn-primary btn-block">
             بپرس از دستیار: شام چی بخورم؟
           </Link>
-          
         </div>
       </div>
     </AppShell>

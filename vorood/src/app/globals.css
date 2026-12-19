@@ -497,6 +497,30 @@ textarea {
   border-bottom: none;
 }
 
+.meal-head-actions,
+.meal-actions,
+.empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.meal-copy-note {
+  margin: 0 0 0.55rem;
+}
+
+.edit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.55rem 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.85rem;
+  background: rgba(46, 107, 74, 0.08);
+}
+
 .item-title {
   font-weight: 700;
   line-height: 1.35;
