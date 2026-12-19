@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Spinner } from "@/components/spinner";
 
 const NAV = [
   {
@@ -50,6 +51,23 @@ const NAV = [
   },
 ] as const;
 
+function NavPendingIcon({ icon }: { icon: ReactNode }) {
+  const { pending } = useLinkStatus();
+  return pending ? <Spinner size="sm" label="در حال باز کردن" /> : icon;
+}
+
+function BrandPendingMark() {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <span className="btn-busy">
+      <Spinner size="sm" />
+      ورود
+    </span>
+  ) : (
+    "ورود"
+  );
+}
+
 export function AppShell({
   children,
   title,
@@ -69,7 +87,7 @@ export function AppShell({
     <div className={frameClass}>
       <header className="topbar">
         <Link href="/today" className="brand-mark" aria-label="ورود — صفحه امروز">
-          ورود
+          <BrandPendingMark />
         </Link>
         {title ? <p className="topbar-title">{title}</p> : <span />}
       </header>
@@ -84,7 +102,7 @@ export function AppShell({
               className={active ? "nav-item active" : "nav-item"}
               aria-current={active ? "page" : undefined}
             >
-              {item.icon}
+              <NavPendingIcon icon={item.icon} />
               <span>{item.label}</span>
             </Link>
           );

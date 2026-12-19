@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { NavigationProgress } from "@/components/navigation-progress";
 import { VoroodProvider } from "@/components/vorood-provider";
 import "./globals.css";
 
@@ -41,7 +42,10 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl">
       <body className={`${iranSans.variable} ${iranSans.className} antialiased`}>
-        <VoroodProvider>{children}</VoroodProvider>
+        <VoroodProvider>
+          <NavigationProgress />
+          {children}
+        </VoroodProvider>
       </body>
     </html>
   );

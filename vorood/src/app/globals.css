@@ -330,6 +330,30 @@ textarea {
   margin: 0;
 }
 
+.link-action.is-busy,
+.icon-action.is-busy {
+  pointer-events: none;
+}
+
+.link-action .spinner,
+.icon-action .spinner,
+.nav-item .spinner,
+.brand-mark .spinner {
+  border-color: rgba(27, 107, 76, 0.2);
+  border-top-color: currentColor;
+}
+
+.chat-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.composer-send-btn .spinner {
+  border-color: rgba(255, 255, 255, 0.28);
+  border-top-color: #fff;
+}
+
 .link-action {
   color: var(--leaf);
   font-weight: 700;
@@ -1046,7 +1070,95 @@ textarea {
   min-height: 100dvh;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 0.85rem;
   color: var(--ink-soft);
+  text-align: center;
+  padding: 1.5rem;
+}
+
+.loading-screen p {
+  margin: 0;
+}
+
+.spinner {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  border: 2.5px solid rgba(27, 107, 76, 0.18);
+  border-top-color: var(--leaf);
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.spinner-sm {
+  width: 0.95rem;
+  height: 0.95rem;
+  border-width: 2px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.nav-progress {
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  height: 3px;
+  z-index: 80;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--leaf);
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: opacity 120ms ease, transform 180ms ease;
+}
+
+.nav-progress.is-active {
+  opacity: 1;
+  animation: nav-progress 0.9s ease-in-out infinite;
+}
+
+@keyframes nav-progress {
+  0% {
+    transform: scaleX(0.18);
+  }
+  55% {
+    transform: scaleX(0.72);
+  }
+  100% {
+    transform: scaleX(0.92);
+  }
+}
+
+.btn.is-busy,
+.chip:disabled,
+.composer-send-btn:disabled,
+.composer-icon-btn:disabled {
+  position: relative;
+}
+
+.btn-busy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.btn.is-busy .spinner {
+  border-top-color: currentColor;
+  border-color: rgba(255, 255, 255, 0.28);
+  border-top-color: #fff;
+}
+
+.btn-ghost.is-busy .spinner,
+.btn-sm.is-busy .spinner {
+  border-color: rgba(27, 107, 76, 0.2);
+  border-top-color: var(--leaf);
 }
 
 .preview-pill {

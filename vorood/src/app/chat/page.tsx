@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/app-shell";
+import { LoadingScreen } from "@/components/loading-screen";
+import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 
 const QUICK = ["شام چی بخورم؟", "هدف کالری‌ام چقدر است؟", "پروتئین چی؟"] as const;
@@ -100,7 +102,7 @@ export default function ChatPage() {
   }
 
   if (!ready || !profile) {
-    return <div className="loading-screen">در حال آماده‌سازی دستیار…</div>;
+    return <LoadingScreen message="در حال آماده‌سازی دستیار…" />;
   }
 
   const canSend = Boolean(message.trim() || attachmentName);
@@ -123,7 +125,12 @@ export default function ChatPage() {
             </div>
           ))
         )}
-        {loading ? <div className="bubble assistant muted">در حال فکر…</div> : null}
+        {loading ? (
+          <div className="bubble assistant muted chat-thinking" role="status" aria-live="polite">
+            <Spinner size="sm" />
+            در حال فکر…
+          </div>
+        ) : null}
         <div ref={endRef} />
       </div>
 
@@ -210,13 +217,16 @@ export default function ChatPage() {
           />
 
           <button
-            type={canSend ? "submit" : "button"}
-            className={canSend ? "composer-send-btn" : "composer-icon-btn"}
-            aria-label={canSend ? "ارسال" : "پیام صوتی"}
+            type={canSend || loading ? "submit" : "button"}
+            className={canSend || loading ? "composer-send-btn" : "composer-icon-btn"}
+            aria-label={loading ? "در حال ارسال" : canSend ? "ارسال" : "پیام صوتی"}
             disabled={loading}
-            onClick={canSend ? undefined : onVoiceTap}
+            aria-busy={loading}
+            onClick={canSend && !loading ? undefined : onVoiceTap}
           >
-            {canSend ? (
+            {loading ? (
+              <Spinner size="sm" />
+            ) : canSend ? (
               <svg viewBox="0 0 24 24" fill="none" aria-hidden>
                 <path
                   d="M20 12H8M12 6l-6 6 6 6"

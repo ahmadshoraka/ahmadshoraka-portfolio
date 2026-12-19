@@ -1,9 +1,24 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { LoadingScreen } from "@/components/loading-screen";
+import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
+
+function StartPendingLabel() {
+  const { pending } = useLinkStatus();
+  if (pending) {
+    return (
+      <span className="btn-busy">
+        <Spinner size="sm" />
+        در حال شروع…
+      </span>
+    );
+  }
+  return "شروع کن";
+}
 
 export default function HomePage() {
   const { ready, profile } = useVorood();
@@ -14,11 +29,11 @@ export default function HomePage() {
   }, [ready, profile, router]);
 
   if (!ready) {
-    return <div className="loading-screen">در حال آماده‌سازی…</div>;
+    return <LoadingScreen message="در حال آماده‌سازی…" />;
   }
 
   if (profile) {
-    return <div className="loading-screen">ورود به امروز…</div>;
+    return <LoadingScreen message="ورود به امروز…" />;
   }
 
   return (
@@ -30,8 +45,8 @@ export default function HomePage() {
         بدون بخش ورزش.
       </p>
       <div className="stack-gap" style={{ position: "relative" }}>
-        <Link href="/onboarding" className="btn btn-primary btn-block">
-          شروع کن
+        <Link href="/onboarding" className="btn btn-primary btn-block" aria-label="شروع کن">
+          <StartPendingLabel />
         </Link>
       </div>
     </section>
