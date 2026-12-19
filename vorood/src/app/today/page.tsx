@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
+import { LoadingScreen } from "@/components/loading-screen";
+import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
 
@@ -36,13 +38,15 @@ export default function TodayPage() {
     removeEntry,
   } = useVorood();
   const [copyNote, setCopyNote] = useState("");
+  const [copying, setCopying] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
   }, [ready, profile, router]);
 
   if (!ready || !profile) {
-    return <div className="loading-screen">در حال آماده‌سازی امروز…</div>;
+    return <LoadingScreen message="در حال آماده‌سازی امروز…" />;
   }
 
   const overBudget = remainingCalories < 0;
@@ -53,19 +57,32 @@ export default function TodayPage() {
   const showMacros = profile.level !== "beginner";
 
   function copyMealsFromYesterday() {
-    if (entriesYesterday.length === 0) return;
+    if (copying || entriesYesterday.length === 0) return;
     if (
       entriesToday.length > 0 &&
       !confirm("وعده‌های دیروز به فهرست امروز اضافه شود؟")
     ) {
       return;
     }
-    const copied = copyYesterday();
-    setCopyNote(
-      copied > 0
-        ? `${formatNumberFa(copied)} وعده از دیروز به امروز اضافه شد.`
-        : "دیروز وعده‌ای برای کپی نبود.",
-    );
+    setCopying(true);
+    window.setTimeout(() => {
+      const copied = copyYesterday();
+      setCopyNote(
+        copied > 0
+          ? `${formatNumberFa(copied)} وعده از دیروز به امروز اضافه شد.`
+          : "دیروز وعده‌ای برای کپی نبود.",
+      );
+      setCopying(false);
+    }, 280);
+  }
+
+  function deleteMeal(id: string) {
+    if (deletingId) return;
+    setDeletingId(id);
+    window.setTimeout(() => {
+      removeEntry(id);
+      setDeletingId(null);
+    }, 220);
   }
 
   return (
@@ -136,10 +153,19 @@ export default function TodayPage() {
               {entriesYesterday.length > 0 ? (
                 <button
                   type="button"
-                  className="link-action"
+                  className={copying ? "link-action is-busy" : "link-action"}
                   onClick={copyMealsFromYesterday}
+                  disabled={copying}
+                  aria-busy={copying}
                 >
-                  کپی از دیروز
+                  {copying ? (
+                    <span className="btn-busy">
+                      <Spinner size="sm" />
+                      در حال کپی…
+                    </span>
+                  ) : (
+                    "کپی از دیروز"
+                  )}
                 </button>
               ) : null}
               <Link href="/log" className="link-action">
@@ -161,10 +187,21 @@ export default function TodayPage() {
                 {entriesYesterday.length > 0 ? (
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
+                    className={
+                      copying ? "btn btn-ghost btn-sm is-busy" : "btn btn-ghost btn-sm"
+                    }
                     onClick={copyMealsFromYesterday}
+                    disabled={copying}
+                    aria-busy={copying}
                   >
-                    کپی وعده‌های دیروز
+                    {copying ? (
+                      <span className="btn-busy">
+                        <Spinner size="sm" />
+                        در حال کپی…
+                      </span>
+                    ) : (
+                      "کپی وعده‌های دیروز"
+                    )}
                   </button>
                 ) : null}
                 <Link href="/log" className="btn btn-primary btn-sm">
@@ -208,26 +245,32 @@ export default function TodayPage() {
                     </Link>
                     <button
                       type="button"
-                      className="icon-action danger"
+                      className={deletingId === e.id ? "icon-action danger is-busy" : "icon-action danger"}
                       aria-label={`حذف ${e.name}`}
                       title="حذف"
                       data-tooltip="حذف"
-                      onClick={() => removeEntry(e.id)}
+                      disabled={Boolean(deletingId)}
+                      aria-busy={deletingId === e.id}
+                      onClick={() => deleteMeal(e.id)}
                     >
-                      <svg viewBox="0 0 24 24" fill="none" aria-hidden>
-                        <path
-                          d="M6 8h12M9.5 8V6.8A1.8 1.8 0 0 1 11.3 5h1.4A1.8 1.8 0 0 1 14.5 6.8V8M9 11.5v5M12 11.5v5M15 11.5v5"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                        />
-                        <path
-                          d="M7.5 8 8.2 18.2A1.8 1.8 0 0 0 10 20h4a1.8 1.8 0 0 0 1.8-1.8L16.5 8"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
+                      {deletingId === e.id ? (
+                        <Spinner size="sm" />
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+                          <path
+                            d="M6 8h12M9.5 8V6.8A1.8 1.8 0 0 1 11.3 5h1.4A1.8 1.8 0 0 1 14.5 6.8V8M9 11.5v5M12 11.5v5M15 11.5v5"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                          />
+                          <path
+                            d="M7.5 8 8.2 18.2A1.8 1.8 0 0 0 10 20h4a1.8 1.8 0 0 0 1.8-1.8L16.5 8"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      )}
                     </button>
                   </div>
                 </div>
