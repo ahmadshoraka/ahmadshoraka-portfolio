@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
+import { LoadingScreen } from "@/components/loading-screen";
+import { startNavigationProgress } from "@/components/navigation-progress";
 import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
+import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
 import { FOOD_CATALOG, searchFoods } from "@/lib/foods/seed-ir";
@@ -70,6 +73,7 @@ function LogPageInner() {
   const [estC, setEstC] = useState<NumberValue>("");
   const [estF, setEstF] = useState<NumberValue>("");
   const [hasEstimate, setHasEstimate] = useState(false);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
@@ -114,13 +118,17 @@ function LogPageInner() {
   }, [ready, editId, editingEntry, editHydrated]);
 
   function finishSave() {
+    startNavigationProgress();
     router.push("/today");
   }
 
   function saveEntryValues(
     values: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG">,
     source: DiaryEntrySource,
+    key: string,
   ) {
+    if (savingKey) return;
+    setSavingKey(key);
     if (editingEntry) {
       updateEntry(editingEntry.id, { ...values, source });
     } else {
@@ -218,7 +226,7 @@ function LogPageInner() {
   }
 
   if (!ready || !profile) {
-    return <div className="loading-screen">در حال آماده‌سازی ثبت غذا…</div>;
+    return <LoadingScreen message="در حال آماده‌سازی ثبت غذا…" />;
   }
 
   const overBudget = remainingCalories < 0;
@@ -237,6 +245,7 @@ function LogPageInner() {
         fatG: numberOr(manualF, 0),
       },
       "manual",
+      "manual",
     );
   }
 
@@ -251,6 +260,7 @@ function LogPageInner() {
         carbG: numberOr(estC, 0),
         fatG: numberOr(estF, 0),
       },
+      "ingredients",
       "ingredients",
     );
   }
@@ -360,7 +370,13 @@ function LogPageInner() {
                     </div>
                     <button
                       type="button"
-                      className="btn btn-ghost btn-sm"
+                      className={
+                        savingKey === `catalog:${f.id}`
+                          ? "btn btn-ghost btn-sm is-busy"
+                          : "btn btn-ghost btn-sm"
+                      }
+                      disabled={Boolean(savingKey)}
+                      aria-busy={savingKey === `catalog:${f.id}`}
                       onClick={() => {
                         saveEntryValues(
                           {
@@ -371,10 +387,20 @@ function LogPageInner() {
                             fatG: f.fatG,
                           },
                           "catalog",
+                          `catalog:${f.id}`,
                         );
                       }}
                     >
-                      {isEditing ? "جایگزین" : "افزودن"}
+                      {savingKey === `catalog:${f.id}` ? (
+                        <span className="btn-busy">
+                          <Spinner size="sm" />
+                          در حال ثبت…
+                        </span>
+                      ) : isEditing ? (
+                        "جایگزین"
+                      ) : (
+                        "افزودن"
+                      )}
                     </button>
                   </div>
                 ))
@@ -445,8 +471,27 @@ function LogPageInner() {
               </form>
             </div>
             <div className="form-actions log-form-actions">
-              <button type="submit" form="manual-form" className="btn btn-primary btn-block">
-                {isEditing ? "ذخیره تغییرات" : "ثبت دستی"}
+              <button
+                type="submit"
+                form="manual-form"
+                className={
+                  savingKey === "manual"
+                    ? "btn btn-primary btn-block is-busy"
+                    : "btn btn-primary btn-block"
+                }
+                disabled={Boolean(savingKey)}
+                aria-busy={savingKey === "manual"}
+              >
+                {savingKey === "manual" ? (
+                  <span className="btn-busy">
+                    <Spinner size="sm" />
+                    در حال ثبت…
+                  </span>
+                ) : isEditing ? (
+                  "ذخیره تغییرات"
+                ) : (
+                  "ثبت دستی"
+                )}
               </button>
             </div>
           </>
@@ -566,19 +611,46 @@ function LogPageInner() {
             <div className="form-actions log-form-actions">
               <button
                 type="button"
-                className="btn btn-ghost btn-block"
-                disabled={ingredientsLoading}
+                className={
+                  ingredientsLoading
+                    ? "btn btn-ghost btn-block is-busy"
+                    : "btn btn-ghost btn-block"
+                }
+                disabled={ingredientsLoading || Boolean(savingKey)}
+                aria-busy={ingredientsLoading}
                 onClick={() => void estimateIngredients()}
               >
-                {ingredientsLoading ? "در حال محاسبه…" : "محاسبه کالری و ماکرو"}
+                {ingredientsLoading ? (
+                  <span className="btn-busy">
+                    <Spinner size="sm" />
+                    در حال محاسبه…
+                  </span>
+                ) : (
+                  "محاسبه کالری و ماکرو"
+                )}
               </button>
               {hasEstimate ? (
                 <button
                   type="submit"
                   form="ingredients-form"
-                  className="btn btn-primary btn-block"
+                  className={
+                    savingKey === "ingredients"
+                      ? "btn btn-primary btn-block is-busy"
+                      : "btn btn-primary btn-block"
+                  }
+                  disabled={Boolean(savingKey) || ingredientsLoading}
+                  aria-busy={savingKey === "ingredients"}
                 >
-                  {isEditing ? "ذخیره تغییرات" : "ثبت این وعده"}
+                  {savingKey === "ingredients" ? (
+                    <span className="btn-busy">
+                      <Spinner size="sm" />
+                      در حال ثبت…
+                    </span>
+                  ) : isEditing ? (
+                    "ذخیره تغییرات"
+                  ) : (
+                    "ثبت این وعده"
+                  )}
                 </button>
               ) : null}
             </div>
@@ -607,7 +679,13 @@ function LogPageInner() {
                       </div>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
+                        className={
+                          savingKey === `ai:${s.id}`
+                            ? "btn btn-ghost btn-sm is-busy"
+                            : "btn btn-ghost btn-sm"
+                        }
+                        disabled={Boolean(savingKey) || aiLoading}
+                        aria-busy={savingKey === `ai:${s.id}`}
                         onClick={() => {
                           saveEntryValues(
                             {
@@ -618,10 +696,20 @@ function LogPageInner() {
                               fatG: s.fatG,
                             },
                             "ai",
+                            `ai:${s.id}`,
                           );
                         }}
                       >
-                        {isEditing ? "جایگزین" : "افزودن"}
+                        {savingKey === `ai:${s.id}` ? (
+                          <span className="btn-busy">
+                            <Spinner size="sm" />
+                            در حال ثبت…
+                          </span>
+                        ) : isEditing ? (
+                          "جایگزین"
+                        ) : (
+                          "افزودن"
+                        )}
                       </button>
                     </div>
                   ))
@@ -631,11 +719,21 @@ function LogPageInner() {
             <div className="form-actions log-form-actions">
               <button
                 type="button"
-                className="btn btn-ghost btn-block"
+                className={
+                  aiLoading ? "btn btn-ghost btn-block is-busy" : "btn btn-ghost btn-block"
+                }
                 onClick={() => void loadAiSuggestions()}
-                disabled={aiLoading}
+                disabled={aiLoading || Boolean(savingKey)}
+                aria-busy={aiLoading}
               >
-                {aiLoading ? "در حال پیشنهاد…" : "تازه‌سازی پیشنهادها"}
+                {aiLoading ? (
+                  <span className="btn-busy">
+                    <Spinner size="sm" />
+                    در حال پیشنهاد…
+                  </span>
+                ) : (
+                  "تازه‌سازی پیشنهادها"
+                )}
               </button>
             </div>
           </>
@@ -647,7 +745,7 @@ function LogPageInner() {
 
 export default function LogPage() {
   return (
-    <Suspense fallback={<div className="loading-screen">در حال آماده‌سازی ثبت غذا…</div>}>
+    <Suspense fallback={<LoadingScreen message="در حال آماده‌سازی ثبت غذا…" />}>
       <LogPageInner />
     </Suspense>
   );

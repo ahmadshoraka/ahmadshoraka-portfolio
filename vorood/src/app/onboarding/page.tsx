@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { computeDailyTargets, formatNumberFa } from "@/lib/calories";
+import { LoadingScreen } from "@/components/loading-screen";
+import { startNavigationProgress } from "@/components/navigation-progress";
 import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
+import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 import type { ActivityLevel, Sex, UserLevel } from "@/lib/types";
 
@@ -22,9 +25,10 @@ const ACTIVITY: { id: ActivityLevel; label: string }[] = [
 ];
 
 export default function OnboardingPage() {
-  const { completeOnboarding } = useVorood();
+  const { ready, completeOnboarding } = useVorood();
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [finishing, setFinishing] = useState(false);
 
   const [name, setName] = useState("");
   const [sex, setSex] = useState<Sex>("female");
@@ -56,6 +60,9 @@ export default function OnboardingPage() {
   );
 
   function finish() {
+    if (finishing) return;
+    setFinishing(true);
+    startNavigationProgress();
     completeOnboarding({
       name: name.trim() || "کاربر",
       sex,
@@ -64,6 +71,10 @@ export default function OnboardingPage() {
       ...resolved,
     });
     router.push("/today");
+  }
+
+  if (!ready) {
+    return <LoadingScreen message="در حال آماده‌سازی…" />;
   }
 
   return (
@@ -263,10 +274,28 @@ export default function OnboardingPage() {
         ) : null}
         {step === 2 ? (
           <>
-            <button type="button" className="btn btn-primary btn-block" onClick={finish}>
-              برو به امروز
+            <button
+              type="button"
+              className={finishing ? "btn btn-primary btn-block is-busy" : "btn btn-primary btn-block"}
+              onClick={finish}
+              disabled={finishing}
+              aria-busy={finishing}
+            >
+              {finishing ? (
+                <span className="btn-busy">
+                  <Spinner size="sm" />
+                  در حال ورود…
+                </span>
+              ) : (
+                "برو به امروز"
+              )}
             </button>
-            <button type="button" className="btn btn-ghost btn-block" onClick={() => setStep(1)}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-block"
+              onClick={() => setStep(1)}
+              disabled={finishing}
+            >
               قبلی
             </button>
           </>
