@@ -1,12 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
+import { LoadingScreen } from "@/components/loading-screen";
+import { startNavigationProgress } from "@/components/navigation-progress";
 import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
+import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
 import { FOOD_CATALOG, searchFoods } from "@/lib/foods/seed-ir";
+import type { DiaryEntry, DiaryEntrySource } from "@/lib/types";
 
 type Tab = "catalog" | "manual" | "ingredients" | "ai";
 
@@ -29,10 +34,25 @@ type IngredientLineView = {
   calories: number;
 };
 
-export default function LogPage() {
+function sourceToTab(source: DiaryEntrySource): Tab {
+  if (source === "manual") return "manual";
+  if (source === "ingredients") return "ingredients";
+  if (source === "ai") return "ai";
+  return "catalog";
+}
+
+function LogPageInner() {
   const router = useRouter();
-  const { ready, profile, remainingCalories, addEntry } = useVorood();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("edit");
+  const { ready, profile, remainingCalories, entriesToday, addEntry, updateEntry } = useVorood();
+  const editingEntry = useMemo(
+    () => (editId ? entriesToday.find((entry) => entry.id === editId) ?? null : null),
+    [editId, entriesToday],
+  );
+  const isEditing = Boolean(editId);
   const [tab, setTab] = useState<Tab>("catalog");
+  const [editHydrated, setEditHydrated] = useState(false);
   const [query, setQuery] = useState("");
   const [manualName, setManualName] = useState("");
   const [manualCal, setManualCal] = useState<NumberValue>(200);
@@ -53,10 +73,69 @@ export default function LogPage() {
   const [estC, setEstC] = useState<NumberValue>("");
   const [estF, setEstF] = useState<NumberValue>("");
   const [hasEstimate, setHasEstimate] = useState(false);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
   }, [ready, profile, router]);
+
+  useEffect(() => {
+    setEditHydrated(false);
+  }, [editId]);
+
+  useEffect(() => {
+    if (!ready || !editId || editHydrated) return;
+    if (!editingEntry) {
+      setError("این وعده برای ویرایش پیدا نشد.");
+      setEditHydrated(true);
+      return;
+    }
+    const nextTab = sourceToTab(editingEntry.source);
+    setTab(nextTab);
+    setError("");
+    if (nextTab === "manual") {
+      setManualName(editingEntry.name);
+      setManualCal(editingEntry.calories);
+      setManualP(editingEntry.proteinG);
+      setManualC(editingEntry.carbG);
+      setManualF(editingEntry.fatG);
+    }
+    if (nextTab === "ingredients") {
+      setIngredientsName(editingEntry.name);
+      setEstName(editingEntry.name);
+      setEstCal(editingEntry.calories);
+      setEstP(editingEntry.proteinG);
+      setEstC(editingEntry.carbG);
+      setEstF(editingEntry.fatG);
+      setIngredientLines([]);
+      setIngredientsText("");
+      setHasEstimate(true);
+    }
+    if (nextTab === "catalog") {
+      setQuery(editingEntry.name);
+    }
+    setEditHydrated(true);
+  }, [ready, editId, editingEntry, editHydrated]);
+
+  function finishSave() {
+    startNavigationProgress();
+    router.push("/today");
+  }
+
+  function saveEntryValues(
+    values: Pick<DiaryEntry, "name" | "calories" | "proteinG" | "carbG" | "fatG">,
+    source: DiaryEntrySource,
+    key: string,
+  ) {
+    if (savingKey) return;
+    setSavingKey(key);
+    if (editingEntry) {
+      updateEntry(editingEntry.id, { ...values, source });
+    } else {
+      addEntry({ ...values, source });
+    }
+    finishSave();
+  }
 
   const foods = useMemo(() => searchFoods(query), [query]);
   const catalogItems = query ? foods : FOOD_CATALOG;
@@ -147,7 +226,7 @@ export default function LogPage() {
   }
 
   if (!ready || !profile) {
-    return <div className="loading-screen">در حال آماده‌سازی ثبت غذا…</div>;
+    return <LoadingScreen message="در حال آماده‌سازی ثبت غذا…" />;
   }
 
   const overBudget = remainingCalories < 0;
@@ -157,33 +236,37 @@ export default function LogPage() {
   function submitManual(e: FormEvent) {
     e.preventDefault();
     if (!manualName.trim()) return;
-    addEntry({
-      name: manualName.trim(),
-      calories: numberOr(manualCal, 0),
-      proteinG: numberOr(manualP, 0),
-      carbG: numberOr(manualC, 0),
-      fatG: numberOr(manualF, 0),
-      source: "manual",
-    });
-    router.push("/today");
+    saveEntryValues(
+      {
+        name: manualName.trim(),
+        calories: numberOr(manualCal, 0),
+        proteinG: numberOr(manualP, 0),
+        carbG: numberOr(manualC, 0),
+        fatG: numberOr(manualF, 0),
+      },
+      "manual",
+      "manual",
+    );
   }
 
   function submitIngredients(e: FormEvent) {
     e.preventDefault();
     const name = estName.trim() || "غذای خانگی";
-    addEntry({
-      name,
-      calories: numberOr(estCal, 0),
-      proteinG: numberOr(estP, 0),
-      carbG: numberOr(estC, 0),
-      fatG: numberOr(estF, 0),
-      source: "ingredients",
-    });
-    router.push("/today");
+    saveEntryValues(
+      {
+        name,
+        calories: numberOr(estCal, 0),
+        proteinG: numberOr(estP, 0),
+        carbG: numberOr(estC, 0),
+        fatG: numberOr(estF, 0),
+      },
+      "ingredients",
+      "ingredients",
+    );
   }
 
   return (
-    <AppShell title="ثبت غذا" variant="log">
+    <AppShell title={isEditing ? "ویرایش وعده" : "ثبت غذا"} variant="log">
       <section className={isFormTab ? "panel log-panel log-form-mode" : "panel log-panel"}>
         <div className="log-sticky">
           <p className={overBudget ? "budget-note warn" : "muted"} style={{ marginTop: 0 }}>
@@ -191,6 +274,18 @@ export default function LogPage() {
               ? `${formatNumberFa(Math.abs(remainingCalories))} کالری بیش از هدف`
               : `مانده امروز: ${formatNumberFa(remainingCalories)} کالری`}
           </p>
+          {isEditing ? (
+            <div className="edit-banner">
+              <p className="muted" style={{ margin: 0 }}>
+                {editingEntry
+                  ? `در حال ویرایش «${editingEntry.name}». از همین تب‌ها مقدار را عوض کن یا جایگزین انتخاب کن.`
+                  : "وعده برای ویرایش پیدا نشد."}
+              </p>
+              <Link href="/today" className="link-action">
+                انصراف
+              </Link>
+            </div>
+          ) : null}
           <div className="tabs" role="tablist">
             {(
               [
@@ -204,6 +299,7 @@ export default function LogPage() {
                 key={id}
                 type="button"
                 role="tab"
+                aria-selected={tab === id}
                 className={tab === id ? "tab active" : "tab"}
                 onClick={() => {
                   setTab(id);
@@ -274,20 +370,37 @@ export default function LogPage() {
                     </div>
                     <button
                       type="button"
-                      className="btn btn-ghost btn-sm"
+                      className={
+                        savingKey === `catalog:${f.id}`
+                          ? "btn btn-ghost btn-sm is-busy"
+                          : "btn btn-ghost btn-sm"
+                      }
+                      disabled={Boolean(savingKey)}
+                      aria-busy={savingKey === `catalog:${f.id}`}
                       onClick={() => {
-                        addEntry({
-                          name: f.nameFa,
-                          calories: f.calories,
-                          proteinG: f.proteinG,
-                          carbG: f.carbG,
-                          fatG: f.fatG,
-                          source: "catalog",
-                        });
-                        router.push("/today");
+                        saveEntryValues(
+                          {
+                            name: f.nameFa,
+                            calories: f.calories,
+                            proteinG: f.proteinG,
+                            carbG: f.carbG,
+                            fatG: f.fatG,
+                          },
+                          "catalog",
+                          `catalog:${f.id}`,
+                        );
                       }}
                     >
-                      افزودن
+                      {savingKey === `catalog:${f.id}` ? (
+                        <span className="btn-busy">
+                          <Spinner size="sm" />
+                          در حال ثبت…
+                        </span>
+                      ) : isEditing ? (
+                        "جایگزین"
+                      ) : (
+                        "افزودن"
+                      )}
                     </button>
                   </div>
                 ))
@@ -358,8 +471,27 @@ export default function LogPage() {
               </form>
             </div>
             <div className="form-actions log-form-actions">
-              <button type="submit" form="manual-form" className="btn btn-primary btn-block">
-                ثبت دستی
+              <button
+                type="submit"
+                form="manual-form"
+                className={
+                  savingKey === "manual"
+                    ? "btn btn-primary btn-block is-busy"
+                    : "btn btn-primary btn-block"
+                }
+                disabled={Boolean(savingKey)}
+                aria-busy={savingKey === "manual"}
+              >
+                {savingKey === "manual" ? (
+                  <span className="btn-busy">
+                    <Spinner size="sm" />
+                    در حال ثبت…
+                  </span>
+                ) : isEditing ? (
+                  "ذخیره تغییرات"
+                ) : (
+                  "ثبت دستی"
+                )}
               </button>
             </div>
           </>
@@ -479,19 +611,46 @@ export default function LogPage() {
             <div className="form-actions log-form-actions">
               <button
                 type="button"
-                className="btn btn-ghost btn-block"
-                disabled={ingredientsLoading}
+                className={
+                  ingredientsLoading
+                    ? "btn btn-ghost btn-block is-busy"
+                    : "btn btn-ghost btn-block"
+                }
+                disabled={ingredientsLoading || Boolean(savingKey)}
+                aria-busy={ingredientsLoading}
                 onClick={() => void estimateIngredients()}
               >
-                {ingredientsLoading ? "در حال محاسبه…" : "محاسبه کالری و ماکرو"}
+                {ingredientsLoading ? (
+                  <span className="btn-busy">
+                    <Spinner size="sm" />
+                    در حال محاسبه…
+                  </span>
+                ) : (
+                  "محاسبه کالری و ماکرو"
+                )}
               </button>
               {hasEstimate ? (
                 <button
                   type="submit"
                   form="ingredients-form"
-                  className="btn btn-primary btn-block"
+                  className={
+                    savingKey === "ingredients"
+                      ? "btn btn-primary btn-block is-busy"
+                      : "btn btn-primary btn-block"
+                  }
+                  disabled={Boolean(savingKey) || ingredientsLoading}
+                  aria-busy={savingKey === "ingredients"}
                 >
-                  ثبت این وعده
+                  {savingKey === "ingredients" ? (
+                    <span className="btn-busy">
+                      <Spinner size="sm" />
+                      در حال ثبت…
+                    </span>
+                  ) : isEditing ? (
+                    "ذخیره تغییرات"
+                  ) : (
+                    "ثبت این وعده"
+                  )}
                 </button>
               ) : null}
             </div>
@@ -520,20 +679,37 @@ export default function LogPage() {
                       </div>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
+                        className={
+                          savingKey === `ai:${s.id}`
+                            ? "btn btn-ghost btn-sm is-busy"
+                            : "btn btn-ghost btn-sm"
+                        }
+                        disabled={Boolean(savingKey) || aiLoading}
+                        aria-busy={savingKey === `ai:${s.id}`}
                         onClick={() => {
-                          addEntry({
-                            name: s.name,
-                            calories: s.calories,
-                            proteinG: s.proteinG,
-                            carbG: s.carbG,
-                            fatG: s.fatG,
-                            source: "ai",
-                          });
-                          router.push("/today");
+                          saveEntryValues(
+                            {
+                              name: s.name,
+                              calories: s.calories,
+                              proteinG: s.proteinG,
+                              carbG: s.carbG,
+                              fatG: s.fatG,
+                            },
+                            "ai",
+                            `ai:${s.id}`,
+                          );
                         }}
                       >
-                        افزودن
+                        {savingKey === `ai:${s.id}` ? (
+                          <span className="btn-busy">
+                            <Spinner size="sm" />
+                            در حال ثبت…
+                          </span>
+                        ) : isEditing ? (
+                          "جایگزین"
+                        ) : (
+                          "افزودن"
+                        )}
                       </button>
                     </div>
                   ))
@@ -543,16 +719,34 @@ export default function LogPage() {
             <div className="form-actions log-form-actions">
               <button
                 type="button"
-                className="btn btn-ghost btn-block"
+                className={
+                  aiLoading ? "btn btn-ghost btn-block is-busy" : "btn btn-ghost btn-block"
+                }
                 onClick={() => void loadAiSuggestions()}
-                disabled={aiLoading}
+                disabled={aiLoading || Boolean(savingKey)}
+                aria-busy={aiLoading}
               >
-                {aiLoading ? "در حال پیشنهاد…" : "تازه‌سازی پیشنهادها"}
+                {aiLoading ? (
+                  <span className="btn-busy">
+                    <Spinner size="sm" />
+                    در حال پیشنهاد…
+                  </span>
+                ) : (
+                  "تازه‌سازی پیشنهادها"
+                )}
               </button>
             </div>
           </>
         ) : null}
       </section>
     </AppShell>
+  );
+}
+
+export default function LogPage() {
+  return (
+    <Suspense fallback={<LoadingScreen message="در حال آماده‌سازی ثبت غذا…" />}>
+      <LogPageInner />
+    </Suspense>
   );
 }

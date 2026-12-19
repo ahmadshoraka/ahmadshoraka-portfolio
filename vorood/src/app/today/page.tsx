@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
+import { LoadingScreen } from "@/components/loading-screen";
+import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
 
@@ -26,21 +28,25 @@ export default function TodayPage() {
     ready,
     profile,
     entriesToday,
+    entriesYesterday,
     eatenCalories,
     remainingCalories,
     eatenProteinG,
     eatenCarbG,
     eatenFatG,
+    copyYesterday,
     removeEntry,
-    resetAll,
   } = useVorood();
+  const [copyNote, setCopyNote] = useState("");
+  const [copying, setCopying] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (ready && !profile) router.replace("/onboarding");
   }, [ready, profile, router]);
 
   if (!ready || !profile) {
-    return <div className="loading-screen">در حال آماده‌سازی امروز…</div>;
+    return <LoadingScreen message="در حال آماده‌سازی امروز…" />;
   }
 
   const overBudget = remainingCalories < 0;
@@ -49,6 +55,35 @@ export default function TodayPage() {
     Math.round((eatenCalories / Math.max(1, profile.dailyCalorieTarget)) * 100),
   );
   const showMacros = profile.level !== "beginner";
+
+  function copyMealsFromYesterday() {
+    if (copying || entriesYesterday.length === 0) return;
+    if (
+      entriesToday.length > 0 &&
+      !confirm("وعده‌های دیروز به فهرست امروز اضافه شود؟")
+    ) {
+      return;
+    }
+    setCopying(true);
+    window.setTimeout(() => {
+      const copied = copyYesterday();
+      setCopyNote(
+        copied > 0
+          ? `${formatNumberFa(copied)} وعده از دیروز به امروز اضافه شد.`
+          : "دیروز وعده‌ای برای کپی نبود.",
+      );
+      setCopying(false);
+    }, 280);
+  }
+
+  function deleteMeal(id: string) {
+    if (deletingId) return;
+    setDeletingId(id);
+    window.setTimeout(() => {
+      removeEntry(id);
+      setDeletingId(null);
+    }, 220);
+  }
 
   return (
     <AppShell title={`سلام ${profile.name}`}>
@@ -114,23 +149,70 @@ export default function TodayPage() {
         <section className="panel today-meals">
           <div className="section-head">
             <h2>وعده‌های امروز</h2>
-            <Link href="/log" className="link-action">
-              + ثبت غذا
-            </Link>
+            <div className="meal-head-actions">
+              {entriesYesterday.length > 0 ? (
+                <button
+                  type="button"
+                  className={copying ? "link-action is-busy" : "link-action"}
+                  onClick={copyMealsFromYesterday}
+                  disabled={copying}
+                  aria-busy={copying}
+                >
+                  {copying ? (
+                    <span className="btn-busy">
+                      <Spinner size="sm" />
+                      در حال کپی…
+                    </span>
+                  ) : (
+                    "کپی از دیروز"
+                  )}
+                </button>
+              ) : null}
+              <Link href="/log" className="link-action">
+                + ثبت غذا
+              </Link>
+            </div>
           </div>
+          {copyNote ? <p className="muted meal-copy-note">{copyNote}</p> : null}
           {entriesToday.length === 0 ? (
             <div className="empty-state">
               <div className="empty-orb" aria-hidden />
               <h3>هنوز وعده‌ای ثبت نشده</h3>
-              <p className="muted">اولین غذا را اضافه کن تا بودجه امروز زنده شود.</p>
-              <Link href="/log" className="btn btn-primary btn-sm" style={{ marginTop: "0.5rem" }}>
-                ثبت اولین وعده
-              </Link>
+              <p className="muted">
+                {entriesYesterday.length > 0
+                  ? "می‌توانی وعده‌های دیروز را کپی کنی یا اولین غذا را ثبت کنی."
+                  : "اولین غذا را اضافه کن تا بودجه امروز زنده شود."}
+              </p>
+              <div className="empty-actions">
+                {entriesYesterday.length > 0 ? (
+                  <button
+                    type="button"
+                    className={
+                      copying ? "btn btn-ghost btn-sm is-busy" : "btn btn-ghost btn-sm"
+                    }
+                    onClick={copyMealsFromYesterday}
+                    disabled={copying}
+                    aria-busy={copying}
+                  >
+                    {copying ? (
+                      <span className="btn-busy">
+                        <Spinner size="sm" />
+                        در حال کپی…
+                      </span>
+                    ) : (
+                      "کپی وعده‌های دیروز"
+                    )}
+                  </button>
+                ) : null}
+                <Link href="/log" className="btn btn-primary btn-sm">
+                  ثبت اولین وعده
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="list">
               {entriesToday.map((e) => (
-                <div key={e.id} className="list-item">
+                <div key={e.id} className="list-item meal-item">
                   <div>
                     <div className="item-title">{e.name}</div>
                     <div className="muted">
@@ -138,14 +220,59 @@ export default function TodayPage() {
                       <span className="badge">{sourceLabel(e.source)}</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="danger-text"
-                    aria-label={`حذف ${e.name}`}
-                    onClick={() => removeEntry(e.id)}
-                  >
-                    حذف
-                  </button>
+                  <div className="meal-actions">
+                    <Link
+                      href={`/log?edit=${encodeURIComponent(e.id)}`}
+                      className="icon-action"
+                      aria-label={`ویرایش ${e.name}`}
+                      title="ویرایش"
+                      data-tooltip="ویرایش"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+                        <path
+                          d="M5 19h3.2L18.4 8.8a1.8 1.8 0 0 0 0-2.55l-.65-.65a1.8 1.8 0 0 0-2.55 0L5 15.8V19Z"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M13.5 7.5 16.5 10.5"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </Link>
+                    <button
+                      type="button"
+                      className={deletingId === e.id ? "icon-action danger is-busy" : "icon-action danger"}
+                      aria-label={`حذف ${e.name}`}
+                      title="حذف"
+                      data-tooltip="حذف"
+                      disabled={Boolean(deletingId)}
+                      aria-busy={deletingId === e.id}
+                      onClick={() => deleteMeal(e.id)}
+                    >
+                      {deletingId === e.id ? (
+                        <Spinner size="sm" />
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+                          <path
+                            d="M6 8h12M9.5 8V6.8A1.8 1.8 0 0 1 11.3 5h1.4A1.8 1.8 0 0 1 14.5 6.8V8M9 11.5v5M12 11.5v5M15 11.5v5"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                          />
+                          <path
+                            d="M7.5 8 8.2 18.2A1.8 1.8 0 0 0 10 20h4a1.8 1.8 0 0 0 1.8-1.8L16.5 8"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -156,7 +283,6 @@ export default function TodayPage() {
           <Link href="/chat" className="btn btn-primary btn-block">
             بپرس از دستیار: شام چی بخورم؟
           </Link>
-          
         </div>
       </div>
     </AppShell>
