@@ -676,6 +676,18 @@ textarea {
   margin-bottom: 0.65rem;
 }
 
+.log-catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+
+.log-catalog-count {
+  margin: 0.4rem 0 0;
+  font-size: 0.82rem;
+}
+
 .log-ai-controls {
   gap: 0.55rem;
 }

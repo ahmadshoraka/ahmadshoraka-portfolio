@@ -27,10 +27,19 @@ export type UserProfile = {
   updatedAt: string;
 };
 
+export type FoodCategory =
+  | "breakfast"
+  | "meal"
+  | "snack"
+  | "drink"
+  | "ingredient";
+
 export type FoodItem = {
   id: string;
   nameFa: string;
   nameAr?: string;
+  aliases?: string[];
+  category: FoodCategory;
   calories: number;
   proteinG: number;
   carbG: number;

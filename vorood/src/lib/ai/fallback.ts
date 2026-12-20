@@ -9,7 +9,11 @@ export type SuggestContext = {
 
 export function suggestMealsFallback(ctx: SuggestContext) {
   const budget = Math.max(0, ctx.remainingCalories);
-  const pool = FOOD_CATALOG.filter((f) => f.calories <= budget || budget < 80);
+  const pool = FOOD_CATALOG.filter(
+    (f) =>
+      f.category !== "ingredient" &&
+      (f.calories <= budget || budget < 80),
+  );
   const ranked = [...pool].sort((a, b) => {
     const aFit = Math.abs(a.calories - Math.min(budget, 450));
     const bFit = Math.abs(b.calories - Math.min(budget, 450));

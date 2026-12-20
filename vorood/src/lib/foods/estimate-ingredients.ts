@@ -1,4 +1,5 @@
-import { FOOD_CATALOG, findFoodById } from "./seed-ir";
+import { FOOD_CATALOG } from "./seed-ir";
+import { normalizeFa, toAsciiDigits } from "./normalize";
 import type { FoodItem } from "../types";
 
 export type IngredientLineResult = {
@@ -25,45 +26,6 @@ export type IngredientsEstimate = {
   suggestedName: string;
   unmatchedCount: number;
 };
-
-/** Persian/common aliases → catalog food id */
-const ALIASES: { keys: string[]; foodId: string }[] = [
-  { keys: ["برنج", "پلو", "چلو"], foodId: "rice-plate" },
-  { keys: ["نان", "سنگک", "بربری", "لواش"], foodId: "bread-sangak" },
-  { keys: ["تخم مرغ", "تخم‌مرغ", "تخممرغ"], foodId: "egg-boiled" },
-  { keys: ["مرغ", "سینه مرغ", "جوجه"], foodId: "chicken-breast" },
-  { keys: ["ماست"], foodId: "yogurt" },
-  { keys: ["خیار"], foodId: "cucumber" },
-  { keys: ["گوجه", "گوجه‌فرنگی", "گوجه فرنگی"], foodId: "tomato" },
-  { keys: ["سیب"], foodId: "apple" },
-  { keys: ["موز"], foodId: "banana" },
-  { keys: ["قیمه", "خورش قیمه"], foodId: "gheymeh" },
-  { keys: ["قورمه", "قورمه‌سبزی", "قورمه سبزی"], foodId: "ghormeh" },
-  { keys: ["کباب", "کوبیده"], foodId: "kabab-koobideh" },
-  { keys: ["آش", "آش رشته"], foodId: "ash-reshteh" },
-  { keys: ["املت"], foodId: "omelette" },
-  { keys: ["سالاد شیرازی", "شیرازی"], foodId: "salad-shirazi" },
-  { keys: ["حمص", "حُمص"], foodId: "hummus" },
-  { keys: ["خرما"], foodId: "dates" },
-  { keys: ["عدس", "سوپ عدس"], foodId: "lentil-soup" },
-  { keys: ["پنیر"], foodId: "cheese-feta" },
-  { keys: ["گردو"], foodId: "walnut" },
-  { keys: ["روغن", "روغن مایع", "روغن زیتون"], foodId: "cooking-oil" },
-  { keys: ["پیاز"], foodId: "onion" },
-];
-
-function toAsciiDigits(input: string): string {
-  return input.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
-}
-
-function normalize(text: string): string {
-  return toAsciiDigits(text)
-    .replace(/\u200c/g, "")
-    .replace(/ي/g, "ی")
-    .replace(/ك/g, "ک")
-    .trim()
-    .toLowerCase();
-}
 
 function parseQuantity(line: string): { quantity: number; rest: string; note: string } {
   const normalized = toAsciiDigits(line).trim();
@@ -98,22 +60,34 @@ function parseQuantity(line: string): { quantity: number; rest: string; note: st
   return { quantity: 1, rest: normalized, note: "۱ وعده مرجع (مقدار ذکر نشده)" };
 }
 
+function foodKeys(food: FoodItem): string[] {
+  return [food.nameFa, ...(food.aliases ?? [])]
+    .map((key) => normalizeFa(key.split("(")[0] ?? key))
+    .filter(Boolean);
+}
+
 function matchFood(namePart: string): FoodItem | undefined {
-  const n = normalize(namePart);
+  const n = normalizeFa(namePart);
   if (!n) return undefined;
 
-  for (const alias of ALIASES) {
-    for (const key of alias.keys) {
-      if (n.includes(normalize(key))) {
-        return findFoodById(alias.foodId);
+  let contained: { food: FoodItem; len: number } | null = null;
+  let partial: { food: FoodItem; len: number } | null = null;
+
+  for (const food of FOOD_CATALOG) {
+    for (const key of foodKeys(food)) {
+      if (n.includes(key)) {
+        if (!contained || key.length > contained.len) {
+          contained = { food, len: key.length };
+        }
+      } else if (n.length >= 2 && key.includes(n)) {
+        if (!partial || key.length < partial.len) {
+          partial = { food, len: key.length };
+        }
       }
     }
   }
 
-  return FOOD_CATALOG.find((f) => {
-    const fname = normalize(f.nameFa);
-    return fname.includes(n) || n.includes(fname.split("(")[0].trim());
-  });
+  return contained?.food ?? partial?.food;
 }
 
 function splitIngredientLines(text: string): string[] {
