@@ -230,8 +230,7 @@ textarea {
   max-width: var(--shell-max, 480px);
   width: 100%;
   margin: 0 auto;
-  padding: calc(2rem + env(safe-area-inset-top)) 1.15rem
-    calc(2rem + env(safe-area-inset-bottom));
+  padding: calc(2rem + env(safe-area-inset-top)) 1.15rem calc(2rem + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -259,6 +258,7 @@ textarea {
   from {
     transform: translate3d(0, 0, 0) scale(1);
   }
+
   to {
     transform: translate3d(0, 16px, 0) scale(1.04);
   }
@@ -298,6 +298,7 @@ textarea {
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -339,6 +340,7 @@ textarea {
 }
 
 @media (prefers-color-scheme: dark) {
+
   .btn-primary,
   .bubble.user,
   .composer-send-btn {
@@ -489,7 +491,7 @@ textarea {
   overflow: hidden;
 }
 
-.progress > span {
+.progress>span {
   display: block;
   height: 100%;
   background: linear-gradient(90deg, var(--leaf), #3f9a6f);
@@ -497,7 +499,7 @@ textarea {
   transition: width 320ms ease;
 }
 
-.progress.over > span {
+.progress.over>span {
   background: linear-gradient(90deg, var(--warn), #d9892c);
 }
 
@@ -609,6 +611,8 @@ textarea {
   align-items: center;
   gap: 0.45rem;
   flex-wrap: wrap;
+  justify-content: center;
+  margin-top: .45rem;
 }
 
 .icon-action {
@@ -830,11 +834,9 @@ textarea {
   width: 100%;
   margin-inline: 0;
   padding: 0.75rem 0 calc(0.2rem + env(safe-area-inset-bottom));
-  background: linear-gradient(
-    to top,
-    var(--fade-solid) 55%,
-    var(--fade-soft)
-  );
+  background: linear-gradient(to top,
+      var(--fade-solid) 55%,
+      var(--fade-soft));
   border-top: 1px solid var(--line);
 }
 
@@ -947,11 +949,9 @@ textarea {
   width: calc(100% + 2rem);
   padding: 0.4rem 0.75rem 0.45rem;
   z-index: 25;
-  background: linear-gradient(
-    to top,
-    var(--fade-solid) 70%,
-    var(--fade-mid)
-  );
+  background: linear-gradient(to top,
+      var(--fade-solid) 70%,
+      var(--fade-mid));
   border-top: 1px solid var(--line);
   backdrop-filter: blur(10px);
 }
@@ -1127,10 +1127,12 @@ textarea {
 }
 
 @keyframes pulse {
+
   0%,
   100% {
     transform: scale(1);
   }
+
   50% {
     transform: scale(1.05);
   }
@@ -1238,9 +1240,11 @@ textarea {
   0% {
     transform: scaleX(0.18);
   }
+
   55% {
     transform: scaleX(0.72);
   }
+
   100% {
     transform: scaleX(0.92);
   }
@@ -1523,11 +1527,9 @@ textarea {
     bottom: 0;
     z-index: 15;
     padding: 1rem 0 calc(0.35rem + env(safe-area-inset-bottom));
-    background: linear-gradient(
-      to top,
-      var(--fade-solid) 55%,
-      var(--fade-soft)
-    );
+    background: linear-gradient(to top,
+        var(--fade-solid) 55%,
+        var(--fade-soft));
     border-top: 1px solid var(--line);
   }
 
@@ -1551,11 +1553,9 @@ textarea {
     width: min(40rem, 100%);
     margin-inline: auto;
     padding: 0.85rem 0 0.35rem;
-    background: linear-gradient(
-      to top,
-      var(--fade-solid) 55%,
-      var(--fade-soft)
-    );
+    background: linear-gradient(to top,
+        var(--fade-solid) 55%,
+        var(--fade-soft));
   }
 
   .page-main:has(.today-layout) {
