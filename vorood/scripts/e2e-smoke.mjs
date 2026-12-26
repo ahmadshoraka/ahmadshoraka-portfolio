@@ -476,5 +476,61 @@ if (errors.length) {
   console.error("FAIL: page errors", errors);
   process.exit(1);
 }
+
+const stored = await page.evaluate(() => ({
+  profile: localStorage.getItem("vorood.profile.v1"),
+  diary: localStorage.getItem("vorood.diary.v1"),
+}));
+const darkPage = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  locale: "fa-IR",
+  colorScheme: "dark",
+});
+const darkCdp = await darkPage.context().newCDPSession(darkPage);
+await darkCdp.send("Emulation.setAutoDarkModeOverride", { enabled: true });
+await darkPage.goto("http://127.0.0.1:3000/", { waitUntil: "domcontentloaded" });
+await darkPage.evaluate((data) => {
+  if (data.profile) localStorage.setItem("vorood.profile.v1", data.profile);
+  if (data.diary) localStorage.setItem("vorood.diary.v1", data.diary);
+}, stored);
+await darkPage.goto("http://127.0.0.1:3000/today", { waitUntil: "networkidle" });
+const darkContrast = await darkPage.evaluate(() => {
+  const parse = (value) => {
+    const m = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (!m) return null;
+    return (Number(m[1]) * 299 + Number(m[2]) * 587 + Number(m[3]) * 114) / 1000;
+  };
+  const body = getComputedStyle(document.body);
+  const panel = document.querySelector(".panel");
+  const muted = document.querySelector(".muted, .topbar-title, .stat span");
+  return {
+    colorScheme: getComputedStyle(document.documentElement).colorScheme,
+    bodyLum: parse(body.color),
+    panelBg: panel ? getComputedStyle(panel).backgroundColor : null,
+    panelLum: panel ? parse(getComputedStyle(panel).backgroundColor) : null,
+    mutedLum: muted ? parse(getComputedStyle(muted).color) : null,
+    ink: body.color,
+  };
+});
+await darkPage.screenshot({
+  path: path.join(outDir, "vorood-dark-today.png"),
+  fullPage: true,
+});
+await darkPage.goto("http://127.0.0.1:3000/log", { waitUntil: "networkidle" });
+await darkPage.screenshot({ path: path.join(outDir, "vorood-dark-log.png") });
+await darkPage.close();
+if (
+  !darkContrast.colorScheme.includes("dark") ||
+  darkContrast.bodyLum == null ||
+  darkContrast.bodyLum < 180 ||
+  darkContrast.panelLum == null ||
+  darkContrast.panelLum > 70 ||
+  darkContrast.mutedLum == null ||
+  darkContrast.mutedLum < 150
+) {
+  console.error("FAIL: dark mode contrast", darkContrast);
+  process.exit(1);
+}
+
 await browser.close();
 console.log("E2E PASS");
