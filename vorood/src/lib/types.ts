@@ -28,11 +28,25 @@ export type UserProfile = {
 };
 
 export type FoodCategory =
+  | "stew"
+  | "rice"
+  | "kebab"
+  | "soup"
+  | "dish"
+  | "bread"
   | "breakfast"
-  | "meal"
+  | "dairy"
+  | "fruit"
+  | "veg"
+  | "nuts"
+  | "legume"
+  | "protein"
+  | "fastfood"
+  | "intl"
+  | "sweet"
   | "snack"
   | "drink"
-  | "ingredient";
+  | "pantry";
 
 export type FoodItem = {
   id: string;
@@ -45,6 +59,9 @@ export type FoodItem = {
   carbG: number;
   fatG: number;
   servingLabel: string;
+  servingGrams: number;
+  /** True when the values come from a typical recipe or the closest published food. */
+  estimated: boolean;
   tags: string[];
 };
 

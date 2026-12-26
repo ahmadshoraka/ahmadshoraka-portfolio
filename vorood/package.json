@@ -4,9 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
+    "prebuild": "npm run test:foods",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "foods:build": "node scripts/foods/build.mjs",
+    "test:foods": "node scripts/foods/build.mjs --check",
     "test:e2e": "node scripts/e2e-smoke.mjs"
   },
   "dependencies": {

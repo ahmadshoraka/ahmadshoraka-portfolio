@@ -759,9 +759,24 @@ textarea {
 
 .log-catalog-filters {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.4rem;
   margin-top: 0.55rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.log-catalog-filters .chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.log-more {
+  height: 1px;
+}
+
+.log-catalog-note {
+  margin: 0.75rem 0.25rem 0.25rem;
+  font-size: 0.8rem;
 }
 
 .log-catalog-count {
@@ -854,6 +869,7 @@ textarea {
   }
 
   .log-scroll,
+  .log-catalog-filters,
   .log-form-body,
   .chat-thread,
   .chat-suggestions,
@@ -864,6 +880,7 @@ textarea {
   }
 
   .log-scroll::-webkit-scrollbar,
+  .log-catalog-filters::-webkit-scrollbar,
   .log-form-body::-webkit-scrollbar,
   .chat-thread::-webkit-scrollbar,
   .chat-suggestions::-webkit-scrollbar,
@@ -1433,6 +1450,11 @@ textarea {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 1.25rem;
+  }
+
+  .log-catalog-filters {
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
 
   .log-scroll .list {

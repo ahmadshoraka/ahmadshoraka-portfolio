@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Suspense, useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
+import { CatalogList } from "@/components/catalog-list";
 import { LoadingScreen } from "@/components/loading-screen";
 import { startNavigationProgress } from "@/components/navigation-progress";
 import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
@@ -11,7 +12,7 @@ import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
 import { FOOD_CATEGORY_FILTERS, FOOD_CATALOG, searchFoods } from "@/lib/foods/seed-ir";
-import type { DiaryEntry, DiaryEntrySource, FoodCategory } from "@/lib/types";
+import type { DiaryEntry, DiaryEntrySource, FoodCategory, FoodItem } from "@/lib/types";
 
 type Tab = "catalog" | "manual" | "ingredients" | "ai";
 
@@ -138,10 +139,25 @@ function LogPageInner() {
     finishSave();
   }
 
+  const listQuery = useDeferredValue(query);
   const catalogItems = useMemo(
-    () => searchFoods(query, category),
-    [query, category],
+    () => searchFoods(listQuery, category),
+    [listQuery, category],
   );
+
+  function pickFood(food: FoodItem) {
+    saveEntryValues(
+      {
+        name: food.nameFa,
+        calories: food.calories,
+        proteinG: food.proteinG,
+        carbG: food.carbG,
+        fatG: food.fatG,
+      },
+      "catalog",
+      `catalog:${food.id}`,
+    );
+  }
 
   async function loadAiSuggestions() {
     if (!profile) return;
@@ -320,6 +336,9 @@ function LogPageInner() {
                 <label htmlFor="q">جستجو در غذاهای آماده</label>
                 <input
                   id="q"
+                  type="search"
+                  enterKeyHint="search"
+                  autoComplete="off"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="مثلاً قیمه، بربری، تخم‌مرغ"
@@ -332,14 +351,17 @@ function LogPageInner() {
                     type="button"
                     className={category === item.id ? "chip active" : "chip"}
                     aria-pressed={category === item.id}
-                    onClick={() => setCategory(item.id)}
+                    onClick={(e) => {
+                      setCategory(item.id);
+                      e.currentTarget.scrollIntoView({ block: "nearest", inline: "center" });
+                    }}
                   >
                     {item.label}
                   </button>
                 ))}
               </div>
               <p className="muted log-catalog-count">
-                {catalogItems.length === FOOD_CATALOG.length && !query && category === "all"
+                {catalogItems.length === FOOD_CATALOG.length && !listQuery && category === "all"
                   ? `${formatNumberFa(catalogItems.length)} غذا در بانک`
                   : `${formatNumberFa(catalogItems.length)} نتیجه`}
               </p>
@@ -374,62 +396,15 @@ function LogPageInner() {
         </div>
 
         {tab === "catalog" ? (
-          <div className="log-scroll">
-            <div className="list">
-              {catalogItems.length === 0 ? (
-                <div className="empty-state">
-                  <div className="empty-orb" aria-hidden />
-                  <h3>چیزی پیدا نشد</h3>
-                  <p className="muted">عبارت دیگری امتحان کن یا از ثبت دستی استفاده کن.</p>
-                </div>
-              ) : (
-                catalogItems.map((f) => (
-                  <div key={f.id} className="list-item">
-                    <div>
-                      <div className="item-title">{f.nameFa}</div>
-                      <div className="muted">
-                        {formatNumberFa(f.calories)} کالری · {f.servingLabel}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className={
-                        savingKey === `catalog:${f.id}`
-                          ? "btn btn-ghost btn-sm is-busy"
-                          : "btn btn-ghost btn-sm"
-                      }
-                      disabled={Boolean(savingKey)}
-                      aria-busy={savingKey === `catalog:${f.id}`}
-                      onClick={() => {
-                        saveEntryValues(
-                          {
-                            name: f.nameFa,
-                            calories: f.calories,
-                            proteinG: f.proteinG,
-                            carbG: f.carbG,
-                            fatG: f.fatG,
-                          },
-                          "catalog",
-                          `catalog:${f.id}`,
-                        );
-                      }}
-                    >
-                      {savingKey === `catalog:${f.id}` ? (
-                        <span className="btn-busy">
-                          <Spinner size="sm" />
-                          در حال ثبت…
-                        </span>
-                      ) : isEditing ? (
-                        "جایگزین"
-                      ) : (
-                        "افزودن"
-                      )}
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+          <CatalogList
+            key={`${category}|${listQuery}`}
+            items={catalogItems}
+            actionLabel={isEditing ? "جایگزین" : "افزودن"}
+            savingId={savingKey?.startsWith("catalog:") ? savingKey.slice("catalog:".length) : null}
+            disabled={Boolean(savingKey)}
+            onPick={pickFood}
+            onSearchAll={category === "all" ? undefined : () => setCategory("all")}
+          />
         ) : null}
 
         {tab === "manual" ? (
