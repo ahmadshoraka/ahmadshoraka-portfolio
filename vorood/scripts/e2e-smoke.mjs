@@ -167,15 +167,67 @@ if (barbariCount < 1) {
 await page.locator("#q").fill("كباب");
 await page.locator(".list-item").filter({ hasText: "کباب" }).first().waitFor({ timeout: 5000 });
 await page.locator("#q").fill("");
-await page.getByRole("button", { name: "صبحانه" }).click();
+await page.getByRole("button", { name: "صبحانه", exact: true }).click();
 await page.locator(".list-item").filter({ hasText: "نان سنگک" }).waitFor({ timeout: 5000 });
 const breakfastHasStew = await page.locator(".list-item").filter({ hasText: "خورش قیمه" }).count();
 if (breakfastHasStew) {
   console.error("FAIL: breakfast filter still shows lunch stew");
   process.exit(1);
 }
-await page.getByRole("button", { name: "همه" }).click();
+await page.getByRole("button", { name: "همه", exact: true }).click();
 await page.screenshot({ path: path.join(outDir, "vorood-e2e-catalog-search.png") });
+
+// Spelling variants, half-spaces and colloquial forms must reach the same food
+for (const [typed, expected] of [
+  ["تخم مرغ آب پز", "تخم‌مرغ آب‌پز"],
+  ["غرمه سبزی", "قورمه سبزی"],
+  ["خورشت کرفس", "خورش کرفس"],
+  ["فسنجون", "فسنجان"],
+  ["زرشک پلو", "زرشک‌پلو با مرغ"],
+  ["میرزا قاسمی", "میرزاقاسمی"],
+]) {
+  await page.locator("#q").fill(typed);
+  await page
+    .locator(".list-item")
+    .first()
+    .filter({ hasText: expected })
+    .waitFor({ timeout: 5000 })
+    .catch(() => {
+      console.error(`FAIL: search "${typed}" does not put "${expected}" first`);
+      process.exit(1);
+    });
+}
+await page.locator("#q").fill("");
+
+// The long list renders in steps, and scrolling reaches the last food
+await page.getByText("غذا در بانک").waitFor({ timeout: 5000 });
+const catalogTotal = Number(
+  catalogCountText.replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/\D/g, ""),
+);
+const firstRows = await page.locator(".list-item").count();
+if (catalogTotal < 500 || firstRows > 120) {
+  console.error("FAIL: catalog too small or fully rendered at once", { catalogTotal, firstRows });
+  process.exit(1);
+}
+await page
+  .waitForFunction(
+    (total) => {
+      const scroll = document.querySelector(".log-scroll");
+      scroll.scrollTop = scroll.scrollHeight;
+      return document.querySelectorAll(".log-scroll .list-item").length === total;
+    },
+    catalogTotal,
+    { timeout: 15000 },
+  )
+  .catch(() => {
+    console.error("FAIL: scrolling does not reach the end of the catalog");
+    process.exit(1);
+  });
+const chipRow = await page.locator(".log-catalog-filters").boundingBox();
+if (!chipRow || chipRow.height > 60) {
+  console.error("FAIL: category chips take more than one row on mobile", chipRow);
+  process.exit(1);
+}
 const eggRow = page.locator(".list-item").filter({ hasText: "تخم‌مرغ آب‌پز" });
 await eggRow.getByRole("button", { name: "افزودن" }).click();
 await page.waitForURL("**/today");

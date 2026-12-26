@@ -1,5 +1,5 @@
 import { FOOD_CATALOG } from "../foods/seed-ir";
-import type { UserLevel, UserProfile } from "../types";
+import type { FoodCategory, FoodItem, UserLevel, UserProfile } from "../types";
 
 export type SuggestContext = {
   remainingCalories: number;
@@ -7,20 +7,33 @@ export type SuggestContext = {
   mealHint?: string;
 };
 
+const MEAL_CATEGORIES = new Set<FoodCategory>(["stew", "rice", "kebab", "soup", "dish"]);
+const LIGHT_CATEGORIES = new Set<FoodCategory>(["fruit", "veg", "dairy", "nuts", "soup"]);
+const MEAL_BUDGET = 250;
+
+/** One food per category so the options differ; everyday foods near the target win over exact fits. */
+function pickClosest(pool: FoodItem[], target: number): FoodItem[] {
+  const distance = (food: FoodItem) => Math.abs(food.calories - target);
+  const tolerance = Math.max(40, target * 0.25);
+  const ranked = [
+    ...pool.filter((food) => distance(food) <= tolerance),
+    ...pool
+      .filter((food) => distance(food) > tolerance)
+      .sort((a, b) => distance(a) - distance(b)),
+  ];
+  const seen = new Set<FoodCategory>();
+  return ranked
+    .filter((food) => !seen.has(food.category) && seen.add(food.category))
+    .slice(0, 3);
+}
+
 export function suggestMealsFallback(ctx: SuggestContext) {
   const budget = Math.max(0, ctx.remainingCalories);
+  const categories = budget >= MEAL_BUDGET ? MEAL_CATEGORIES : LIGHT_CATEGORIES;
   const pool = FOOD_CATALOG.filter(
-    (f) =>
-      f.category !== "ingredient" &&
-      (f.calories <= budget || budget < 80),
+    (f) => categories.has(f.category) && (f.calories <= budget || budget < 80),
   );
-  const ranked = [...pool].sort((a, b) => {
-    const aFit = Math.abs(a.calories - Math.min(budget, 450));
-    const bFit = Math.abs(b.calories - Math.min(budget, 450));
-    return aFit - bFit;
-  });
-
-  const picks = ranked.slice(0, 3);
+  const picks = pickClosest(pool, Math.min(budget, 450));
   const tone =
     ctx.level === "beginner"
       ? "ساده و قابل اجرا"
