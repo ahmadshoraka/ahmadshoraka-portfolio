@@ -152,7 +152,31 @@ if (!mobileScrollbars?.canScroll || mobileScrollbars.scrollbarWidth !== "none") 
 }
 
 await page.getByRole("tab", { name: "کاتالوگ" }).click();
-const eggRow = page.locator(".list-item").filter({ hasText: "تخم‌مرغ" });
+const catalogCountText = await page.locator(".log-catalog-count").innerText();
+if (!catalogCountText.includes("غذا در بانک")) {
+  console.error("FAIL: catalog count missing", catalogCountText);
+  process.exit(1);
+}
+await page.locator("#q").fill("بربری");
+await page.locator(".list-item").filter({ hasText: "نان بربری" }).waitFor({ timeout: 5000 });
+const barbariCount = await page.locator(".list-item").count();
+if (barbariCount < 1) {
+  console.error("FAIL: search بربری returned no catalog rows");
+  process.exit(1);
+}
+await page.locator("#q").fill("كباب");
+await page.locator(".list-item").filter({ hasText: "کباب" }).first().waitFor({ timeout: 5000 });
+await page.locator("#q").fill("");
+await page.getByRole("button", { name: "صبحانه" }).click();
+await page.locator(".list-item").filter({ hasText: "نان سنگک" }).waitFor({ timeout: 5000 });
+const breakfastHasStew = await page.locator(".list-item").filter({ hasText: "خورش قیمه" }).count();
+if (breakfastHasStew) {
+  console.error("FAIL: breakfast filter still shows lunch stew");
+  process.exit(1);
+}
+await page.getByRole("button", { name: "همه" }).click();
+await page.screenshot({ path: path.join(outDir, "vorood-e2e-catalog-search.png") });
+const eggRow = page.locator(".list-item").filter({ hasText: "تخم‌مرغ آب‌پز" });
 await eggRow.getByRole("button", { name: "افزودن" }).click();
 await page.waitForURL("**/today");
 const eatenText = await page.locator(".stat").nth(1).innerText();

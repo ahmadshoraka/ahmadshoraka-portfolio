@@ -10,8 +10,8 @@ import { NumberInput, numberOr, type NumberValue } from "@/components/number-inp
 import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
-import { FOOD_CATALOG, searchFoods } from "@/lib/foods/seed-ir";
-import type { DiaryEntry, DiaryEntrySource } from "@/lib/types";
+import { FOOD_CATEGORY_FILTERS, FOOD_CATALOG, searchFoods } from "@/lib/foods/seed-ir";
+import type { DiaryEntry, DiaryEntrySource, FoodCategory } from "@/lib/types";
 
 type Tab = "catalog" | "manual" | "ingredients" | "ai";
 
@@ -54,6 +54,7 @@ function LogPageInner() {
   const [tab, setTab] = useState<Tab>("catalog");
   const [editHydrated, setEditHydrated] = useState(false);
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<FoodCategory | "all">("all");
   const [manualName, setManualName] = useState("");
   const [manualCal, setManualCal] = useState<NumberValue>(200);
   const [manualP, setManualP] = useState<NumberValue>("");
@@ -137,8 +138,10 @@ function LogPageInner() {
     finishSave();
   }
 
-  const foods = useMemo(() => searchFoods(query), [query]);
-  const catalogItems = query ? foods : FOOD_CATALOG;
+  const catalogItems = useMemo(
+    () => searchFoods(query, category),
+    [query, category],
+  );
 
   async function loadAiSuggestions() {
     if (!profile) return;
@@ -312,15 +315,35 @@ function LogPageInner() {
           </div>
 
           {tab === "catalog" ? (
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="q">جستجو در غذاهای آماده</label>
-              <input
-                id="q"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="مثلاً قیمه، نان، تخم‌مرغ"
-              />
-            </div>
+            <>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label htmlFor="q">جستجو در غذاهای آماده</label>
+                <input
+                  id="q"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="مثلاً قیمه، بربری، تخم‌مرغ"
+                />
+              </div>
+              <div className="log-catalog-filters" role="group" aria-label="دسته غذا">
+                {FOOD_CATEGORY_FILTERS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={category === item.id ? "chip active" : "chip"}
+                    aria-pressed={category === item.id}
+                    onClick={() => setCategory(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <p className="muted log-catalog-count">
+                {catalogItems.length === FOOD_CATALOG.length && !query && category === "all"
+                  ? `${formatNumberFa(catalogItems.length)} غذا در بانک`
+                  : `${formatNumberFa(catalogItems.length)} نتیجه`}
+              </p>
+            </>
           ) : null}
 
           {tab === "manual" ? (
