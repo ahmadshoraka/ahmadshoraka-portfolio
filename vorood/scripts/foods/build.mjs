@@ -199,7 +199,8 @@ const ordered = [
 const output = `[\n${ordered.map((row) => JSON.stringify(row)).join(",\n")}\n]\n`;
 
 if (checkOnly) {
-  if (fs.readFileSync(outFile, "utf8") !== output) {
+  // Git on Windows may check the file out with CRLF line endings.
+  if (fs.readFileSync(outFile, "utf8").replace(/\r\n/g, "\n") !== output) {
     console.error("FAIL: catalog-data.json is stale. Run: npm run foods:build");
     process.exit(1);
   }
