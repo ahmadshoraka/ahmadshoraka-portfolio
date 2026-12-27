@@ -1,0 +1,57 @@
+name: Vorood CI
+
+on:
+  pull_request:
+    paths:
+      - "vorood/**"
+      - ".github/workflows/vorood-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "vorood/**"
+      - ".github/workflows/vorood-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vorood-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: vorood
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vorood/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Browser test
+        env:
+          E2E_OUT_DIR: ${{ runner.temp }}/e2e
+        run: |
+          npm start -- -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-connrefused \
+            http://127.0.0.1:3000/api/health
+          npm run test:e2e
+      - name: Keep screenshots and the server log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vorood-e2e
+          path: |
+            ${{ runner.temp }}/e2e
+            ${{ runner.temp }}/server.log
+          if-no-files-found: ignore
