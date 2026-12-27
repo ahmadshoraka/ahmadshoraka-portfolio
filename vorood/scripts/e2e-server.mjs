@@ -1,0 +1,36 @@
+import { spawn } from "node:child_process";
+
+const SETTINGS = ["VOROOD_AUTH", "APP_ORIGIN", "DATABASE_URL", "VOROOD_INVITE_CODE"];
+
+/**
+ * Starts the production build with exactly these account settings.
+ * @param {number} port
+ * @param {Record<string, string>} settings
+ */
+export async function startServer(port, settings) {
+  const env = { ...process.env, ...settings };
+  // Empty rather than missing, so a developer's .env.local cannot fill them in.
+  for (const key of SETTINGS) if (!(key in settings)) env[key] = "";
+  const server = spawn(
+    process.execPath,
+    ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
+    { env, stdio: "ignore" },
+  );
+  const stop = async () => {
+    if (server.exitCode !== null) return;
+    server.kill();
+    await new Promise((resolve) => server.once("exit", resolve));
+  };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fetch(`http://127.0.0.1:${port}/api/health`);
+      return { stop };
+    } catch (error) {
+      if (attempt > 60) {
+        await stop();
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+}

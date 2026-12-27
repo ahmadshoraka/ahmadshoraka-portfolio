@@ -2,26 +2,17 @@
 
 import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
+import { AccountPanel } from "@/components/account/account-panel";
 import { AppShell } from "@/components/app-shell";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa, todayKey } from "@/lib/calories";
+import { downloadText } from "@/lib/download";
 import { parseBackup, type BackupContent } from "@/lib/storage/backup";
 
 const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
 type Notice = { tone: "ok" | "error"; text: string };
-
-function downloadText(fileName: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 export default function SettingsPage() {
   const {
@@ -40,7 +31,7 @@ export default function SettingsPage() {
   if (!ready) return <LoadingScreen message="در حال آماده‌سازی…" />;
 
   function saveBackup() {
-    downloadText(`vorood-backup-${todayKey()}.json`, exportBackup());
+    downloadText(`vorood-backup-${todayKey()}.json`, exportBackup(), "application/json");
     setNotice({ tone: "ok", text: "فایل پشتیبان ساخته شد. آن را جای امنی نگه دار." });
   }
 
@@ -96,6 +87,7 @@ export default function SettingsPage() {
 
   return (
     <AppShell title="تنظیمات">
+      <AccountPanel />
       <section className="panel">
         <h2>پشتیبان اطلاعات</h2>
         <p className="muted">

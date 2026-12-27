@@ -7,7 +7,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 /** The account settings, or null when accounts are off for the address in use. */
 export function accountsFor(
-  request: Request,
+  request: { headers: Pick<Headers, "get"> },
   config: AuthConfig = getAuthConfig(),
 ): EnabledAuthConfig | null {
   if (!config.enabled) return null;

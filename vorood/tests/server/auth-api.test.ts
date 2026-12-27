@@ -251,6 +251,60 @@ describe("accounts on localhost", { skip: skipWithoutDatabase }, () => {
     await assert.rejects(run("nobody"), /There is no account named nobody/);
   });
 
+  test("changing the password needs the old one and signs out other devices", async () => {
+    const phone = app.browser();
+    const laptop = app.browser("10.0.0.2");
+    await phone.signUp("ahmad");
+    await laptop.logIn("ahmad");
+    const change = (password: string, newPassword: string) =>
+      phone.call("account/password", { password, newPassword });
+    assert.deepEqual((await change("wrong-password-here", NEW_PASSWORD)).status, 403);
+    assert.equal((await change(PASSWORD, "Ahmad123456")).body.error, "password_is_username");
+    assert.equal((await change(PASSWORD, NEW_PASSWORD)).status, 200);
+    assert.equal((await phone.user())?.username, "ahmad");
+    assert.equal(await laptop.user(), null);
+    assert.equal((await laptop.logIn("ahmad")).status, 401);
+    assert.equal((await laptop.logIn("ahmad", NEW_PASSWORD)).status, 200);
+  });
+
+  test("a new recovery code replaces the old one", async () => {
+    const phone = app.browser();
+    const old = (await phone.signUp("ahmad")).body.recoveryCode;
+    assert.equal((await phone.call("account/recovery-code", { password: "wrong" })).status, 403);
+    const fresh = (await phone.call("account/recovery-code", { password: PASSWORD })).body.recoveryCode;
+    const recover = (recoveryCode: string) =>
+      app.browser().call("recover", { username: "ahmad", recoveryCode, newPassword: NEW_PASSWORD });
+    assert.equal((await recover(old)).status, 401);
+    assert.equal((await recover(fresh)).status, 200);
+  });
+
+  test("deleting an account needs the password and removes only that person", async () => {
+    const phone = app.browser();
+    const friend = app.browser("10.0.0.2");
+    await phone.signUp("ahmad");
+    await friend.signUp("sara");
+    assert.equal((await phone.call("account/delete", { password: "wrong" })).status, 403);
+    const deleted = await phone.call("account/delete", { password: PASSWORD });
+    assert.deepEqual([deleted.status, phone.cookie], [200, ""]);
+    assert.deepEqual(await app.query("SELECT username FROM users"), [{ username: "sara" }]);
+    assert.equal((await friend.user())?.username, "sara");
+    assert.equal((await phone.logIn("ahmad")).status, 401);
+  });
+
+  test("account changes need a session, and guessing the password there is limited", async () => {
+    const phone = app.browser();
+    for (const name of ["password", "recovery-code", "delete"]) {
+      const { status, body } = await phone.call(`account/${name}`, { password: PASSWORD });
+      assert.deepEqual([status, body.error], [401, "signed_out"], name);
+    }
+    await phone.signUp("ahmad");
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await phone.call("account/delete", { password: `wrong${i}` })).status, 403);
+    }
+    assert.equal((await phone.call("account/delete", { password: PASSWORD })).status, 429);
+    assert.equal((await phone.user())?.username, "ahmad");
+  });
+
   test("a session ends after 60 days without use and is extended by use", async () => {
     const phone = app.browser();
     await phone.signUp("ahmad");

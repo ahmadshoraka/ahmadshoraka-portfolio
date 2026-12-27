@@ -1,18 +1,10 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import http from "node:http";
+import { startServer } from "./e2e-server.mjs";
 
 /** Starts the production build with these settings and reports what each address sees. */
 async function askServer(port, settings, hosts) {
-  const env = { ...process.env, ...settings };
-  for (const key of ["VOROOD_AUTH", "APP_ORIGIN", "DATABASE_URL"]) {
-    if (!(key in settings)) env[key] = "";
-  }
-  const server = spawn(
-    process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
-    { env, stdio: "ignore" },
-  );
+  const server = await startServer(port, settings);
   const send = (method, path, headers = {}) =>
     new Promise((resolve, reject) => {
       http
@@ -26,15 +18,6 @@ async function askServer(port, settings, hosts) {
     });
   const get = (path, headers) => send("GET", path, headers);
   try {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await get("/api/health");
-        break;
-      } catch (error) {
-        if (attempt > 60) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 250));
-      }
-    }
     assert.equal((await get("/today")).status, 200);
     const answers = [];
     for (const headers of hosts) {
@@ -43,16 +26,23 @@ async function askServer(port, settings, hosts) {
       const { enabled } = JSON.parse(body);
       // While accounts are off, the routes behave as if they did not exist. While on,
       // these requests have no Origin header and must be refused before any work.
-      for (const name of ["signup", "login", "logout", "recover"]) {
-        const answer = await send("POST", `/api/auth/${name}`, headers);
-        assert.equal(answer.status, enabled ? 403 : 404, name);
+      for (const path of ["signup", "login", "logout", "recover"].map((n) => `auth/${n}`).concat(
+        ["password", "recovery-code", "delete"].map((n) => `account/${n}`),
+      )) {
+        const answer = await send("POST", `/api/${path}`, headers);
+        assert.equal(answer.status, enabled ? 403 : 404, path);
+      }
+      for (const path of ["/login", "/signup", "/recover", "/account", "/privacy"]) {
+        const page = await get(path, headers);
+        // Next.js has already sent status 200 when the page turns out not to exist.
+        assert.equal(page.body.includes('content="noindex"'), !enabled, path);
+        assert.ok(enabled || !page.body.includes("<form"), path);
       }
       answers.push(enabled);
     }
     return answers;
   } finally {
-    server.kill();
-    await new Promise((resolve) => server.once("exit", resolve));
+    await server.stop();
   }
 }
 
