@@ -180,3 +180,17 @@ test("on a connected device, moved meals only fill gaps in the account", () => {
   assert.deepEqual(other, { ok: false, reason: "other-account" });
   assert.equal(read(here, "diary").length, 2);
 });
+
+test("a meal deleted here stays deleted, even before the account knows", () => {
+  const waiting = [{ id: "a", change: "c1", deleted: true as const }];
+  const here = fakeTab(NEW, {
+    "vorood.diary.v1": JSON.stringify([meal("b")]),
+    "vorood.sync.v1": JSON.stringify(syncOf("u1", waiting)),
+  });
+  const result = inTab(here, () => receiveCopy(copyOf([meal("a"), meal("b"), meal("c")])));
+  assert.deepEqual(result, { ok: true, meals: 2 });
+  assert.deepEqual(read(here, "diary").map((entry: DiaryEntry) => entry.id).sort(), ["b", "c"]);
+  const { outbox } = read(here, "sync");
+  assert.deepEqual(outbox[0], waiting[0]);
+  assert.deepEqual(outbox.slice(1).map(({ id, mode }: { id: string; mode: string }) => [id, mode]), [["c", "join"]]);
+});

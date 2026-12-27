@@ -22,9 +22,12 @@ type Message =
 
 /** Saves what is missing here. A meal or profile that is already here is never changed. */
 export function receiveCopy(text: unknown): MoveResult {
-  const copy = parseCopy(text);
-  if (!copy) return { ok: false, reason: "unreadable" };
+  const sent = parseCopy(text);
+  if (!sent) return { ok: false, reason: "unreadable" };
   const here = readLatestData();
+  // Until the account knows about a deletion, only this queue does. The copy must not undo it.
+  const deleted = new Set(here.sync?.outbox.filter((item) => item.deleted).map((item) => item.id));
+  const copy = { ...sent, diary: sent.diary.filter((entry) => !deleted.has(entry.id)) };
   if (here.sync && copy.sync && here.sync.userId !== copy.sync.userId) {
     return { ok: false, reason: "other-account" };
   }
