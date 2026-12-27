@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 const MAX_BYTES = 1024 * 1024;
 
 const id = z.string().refine(isValidId);
-const mode = z.enum(["join", "restore"]).optional();
+const mode = z.literal("join").optional();
 
 // Meals and profiles are checked one by one later: a bad one must not block the rest.
 const bodySchema = z.object({

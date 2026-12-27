@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useVorood } from "@/components/vorood-provider";
 import { accountRequest, refreshAccount } from "@/lib/account/client";
-import { formatNumberFa, todayKey } from "@/lib/calories";
-import { downloadText } from "@/lib/download";
+import { formatNumberFa } from "@/lib/calories";
 import { eraseLocalData, getLocalSnapshot } from "@/lib/storage/local-store";
 import { syncNow } from "@/lib/sync/engine";
 import { countUnsendable, countUnsent } from "@/lib/sync/state";
@@ -25,7 +23,6 @@ export function LeaveDevice({
   label: string;
   onLeft: () => void;
 }) {
-  const { exportBackup } = useVorood();
   const { hasChat, hasDamagedData } = useSync();
   const [step, setStep] = useState<"start" | "checking" | "confirm">("start");
   const [missing, setMissing] = useState(0);
@@ -80,7 +77,7 @@ export function LeaveDevice({
       ) : null}
       {hasDamagedData ? (
         <p className="settings-notice error">
-          بخش ناخوانای اطلاعات این دستگاه هم پاک می‌شود. در فایل پشتیبان هست.
+          بخش ناخوانای اطلاعات این دستگاه هم پاک می‌شود.
         </p>
       ) : null}
       <p className="muted">
@@ -90,17 +87,6 @@ export function LeaveDevice({
         {hasChat ? " گفتگو با دستیار فقط روی همین دستگاه است و پاک می‌شود." : ""}
       </p>
       <div className="settings-actions">
-        {losing || hasChat ? (
-          <button
-            type="button"
-            className={losing ? "btn btn-primary btn-block" : "btn btn-ghost btn-block"}
-            onClick={() =>
-              downloadText(`vorood-backup-${todayKey()}.json`, exportBackup(), "application/json")
-            }
-          >
-            دانلود فایل پشتیبان
-          </button>
-        ) : null}
         <button
           type="button"
           className={losing ? "btn btn-danger btn-block" : "btn btn-primary btn-block"}

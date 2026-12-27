@@ -58,11 +58,11 @@ async function saveEntry(
        SET date_key = excluded.date_key, name = excluded.name, calories = excluded.calories,
            protein_g = excluded.protein_g, carb_g = excluded.carb_g, fat_g = excluded.fat_g,
            source = excluded.source, created_at = excluded.created_at,
-           updated_at = now(), deleted_at = NULL, revision = excluded.revision,
+           updated_at = now(), revision = excluded.revision,
            recent_changes = ${rememberChange("diary_entries", "$12")}
      WHERE $12 <> ALL (diary_entries.recent_changes)
-       AND (diary_entries.deleted_at IS NULL OR $13)
-       AND NOT $14`,
+       AND diary_entries.deleted_at IS NULL
+       AND NOT $13`,
     [
       userId,
       entry.id,
@@ -76,7 +76,6 @@ async function saveEntry(
       new Date(entry.createdAt),
       revision,
       change,
-      mode === "restore",
       mode === "join",
     ],
   );

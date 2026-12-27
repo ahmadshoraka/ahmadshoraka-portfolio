@@ -59,9 +59,9 @@ describe("diary sync", { skip: skipWithoutDatabase }, () => {
   /** The client's own rules over the real route, with a connection that can break. */
   function createDevice(browser: Browser, diary: DiaryEntry[] = [], profile: UserProfile | null = null) {
     let data: SyncedData = { diary, profile, chat: [], sync: null };
-    const change = (patch: Partial<SyncedData>, fromBackup = false) => {
+    const change = (patch: Partial<SyncedData>, moved = false) => {
       const next = { ...data, ...patch };
-      if (data.sync) next.sync = queueLocalChanges(data.sync, data, next, fromBackup);
+      if (data.sync) next.sync = queueLocalChanges(data.sync, data, next, moved);
       data = next;
     };
     const device = {
@@ -76,7 +76,8 @@ describe("diary sync", { skip: skipWithoutDatabase }, () => {
         data = { ...data, sync: queueEverything(data, (await browser.user())!, { keepDeviceProfile }) };
       },
       add: (...entries: DiaryEntry[]) => change({ diary: [...entries, ...data.diary] }),
-      restore: (...entries: DiaryEntry[]) => change({ diary: [...entries, ...data.diary] }, true),
+      /** Meals that arrive from the old address of the app. */
+      moveIn: (...entries: DiaryEntry[]) => change({ diary: [...entries, ...data.diary] }, true),
       edit: (id: string, patch: Partial<DiaryEntry>) =>
         change({ diary: data.diary.map((e) => (e.id === id ? { ...e, ...patch } : e)) }),
       remove: (id: string) => change({ diary: data.diary.filter((e) => e.id !== id) }),
@@ -272,7 +273,7 @@ describe("diary sync", { skip: skipWithoutDatabase }, () => {
     assert.deepEqual(emptied.meals, ["a", "b"]);
   });
 
-  test("only a backup file brings a deleted meal back", async () => {
+  test("moving in from an old address fills gaps, but revives and overwrites nothing", async () => {
     const { phone, laptop } = await twoDevices();
     await phone.join();
     await laptop.join();
@@ -282,10 +283,15 @@ describe("diary sync", { skip: skipWithoutDatabase }, () => {
     await phone.sync();
     const [row] = await app.query("SELECT name, calories::int FROM diary_entries");
     assert.deepEqual(row, { name: "", calories: 0 }, "a deleted meal keeps no content");
-    phone.restore(meal("a"));
+    laptop.add(meal("b", { calories: 700 }));
+    await laptop.sync();
+    phone.moveIn(meal("a"), meal("b", { calories: 5 }), meal("c"));
     await phone.sync();
     await laptop.sync();
-    assert.deepEqual(laptop.meals, ["a"]);
+    for (const device of [phone, laptop]) {
+      assert.deepEqual(device.meals, ["b", "c"]);
+      assert.equal(device.find("b")?.calories, 700);
+    }
   });
 
   test("a meal the server cannot store stays on the device and blocks nothing", async () => {

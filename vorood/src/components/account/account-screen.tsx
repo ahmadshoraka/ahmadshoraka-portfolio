@@ -4,10 +4,12 @@ import type { ReactNode } from "react";
 export function AccountScreen({
   title,
   intro,
+  topic = "حساب کاربری",
   children,
 }: {
   title: string;
   intro?: string;
+  topic?: string;
   children: ReactNode;
 }) {
   return (
@@ -16,7 +18,7 @@ export function AccountScreen({
         <Link href="/" className="brand-mark">
           ورود
         </Link>
-        <p className="topbar-title">حساب کاربری</p>
+        <p className="topbar-title">{topic}</p>
       </header>
       <div className="form-screen-top">
         <div className="form-intro">

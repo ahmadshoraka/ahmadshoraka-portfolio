@@ -1,5 +1,5 @@
 import type { AccountUser } from "../account/client";
-import { buildBackup, profilesDiffer } from "../storage/backup";
+import { buildCopy, profilesDiffer } from "../storage/copy";
 import {
   getLocalSnapshot,
   keepCopyBeforeAccount,
@@ -22,8 +22,8 @@ export type JoinStep =
 
 export type JoinChoices = {
   profile?: "device" | "account";
-  /** The user has downloaded the copy, so it need not fit in the browser. */
-  copyDownloaded?: boolean;
+  /** The user chose to go on although the copy does not fit. */
+  withoutCopy?: boolean;
   /** From a failed attempt, so the final count covers every try. */
   sent?: number;
 };
@@ -49,8 +49,8 @@ export async function joinAccount(user: AccountUser, choices: JoinChoices = {}):
       return { name: "choose-profile", device: local.profile, account };
     }
     const hasData = local.profile !== null || local.diary.length > 0 || local.hasDamagedData;
-    if (hasData && !choices.copyDownloaded) {
-      if (!keepCopyBeforeAccount(buildBackup(local, readDamagedCopies()))) return { name: "no-room" };
+    if (hasData && !choices.withoutCopy) {
+      if (!keepCopyBeforeAccount(buildCopy(local, readDamagedCopies()))) return { name: "no-room" };
     }
     const saved = updateLocalData(
       (current) => ({

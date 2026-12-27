@@ -12,8 +12,7 @@ import { useSync } from "@/components/account/use-sync";
 import { AppShell } from "@/components/app-shell";
 import { LoadingScreen } from "@/components/loading-screen";
 import { accountRequest, refreshAccount } from "@/lib/account/client";
-import { downloadText } from "@/lib/download";
-import { disconnectAccount, readCopyBeforeAccount } from "@/lib/storage/local-store";
+import { disconnectAccount } from "@/lib/storage/local-store";
 
 type Task = "password" | "code" | "delete";
 
@@ -50,8 +49,6 @@ export default function AccountPage() {
     );
   }
   if (!user) return <LoadingScreen message="در حال باز کردن حساب…" />;
-
-  const copyBefore = connected ? readCopyBeforeAccount() : null;
 
   function open(next: Task) {
     setTask(task === next ? null : next);
@@ -92,17 +89,6 @@ export default function AccountPage() {
             چه چیزی روی سرور است؟
           </Link>
         </p>
-        {copyBefore ? (
-          <button
-            type="button"
-            className="link-action"
-            onClick={() =>
-              downloadText("vorood-before-account.json", copyBefore, "application/json")
-            }
-          >
-            دانلود نسخه پیش از وصل شدن این دستگاه
-          </button>
-        ) : null}
         <div className="settings-actions">
           {connected ? (
             <LeaveDevice

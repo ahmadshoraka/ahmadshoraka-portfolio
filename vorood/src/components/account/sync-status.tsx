@@ -29,7 +29,7 @@ export function SyncStatusText() {
       </p>
       {unsendable > 0 ? (
         <p className="settings-notice">
-          {`${formatNumberFa(unsendable)} مورد در حساب ذخیره نشد و فقط روی همین دستگاه است. برای نگه‌داشتنش فایل پشتیبان بگیر.`}
+          {`${formatNumberFa(unsendable)} مورد در حساب ذخیره نشد و فقط روی همین دستگاه است. ویرایشش کن تا دوباره فرستاده شود.`}
         </p>
       ) : null}
       {status === "offline" || status === "no-room" ? (

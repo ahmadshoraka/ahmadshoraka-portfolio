@@ -1,6 +1,12 @@
 import { spawn } from "node:child_process";
 
-const SETTINGS = ["VOROOD_AUTH", "APP_ORIGIN", "DATABASE_URL", "VOROOD_INVITE_CODE"];
+const SETTINGS = [
+  "VOROOD_AUTH",
+  "APP_ORIGIN",
+  "OLD_ORIGINS",
+  "DATABASE_URL",
+  "VOROOD_INVITE_CODE",
+];
 
 /**
  * Starts the production build with exactly these account settings.

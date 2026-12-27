@@ -18,7 +18,7 @@ const currentSession = accountRoute(async (request, config) => {
 /** Unlike the other account routes, answers while accounts are off, so the app can hide them. */
 export async function GET(request: Request) {
   if (accountsFor(request)) return currentSession(request, undefined);
-  const newAddress = findNewAddress(request.headers.get("host"));
+  const newAddress = findNewAddress(request.headers);
   const body = newAddress ? { enabled: false, newAddress } : { enabled: false };
   return Response.json(body, { headers: { "Cache-Control": "no-store" } });
 }

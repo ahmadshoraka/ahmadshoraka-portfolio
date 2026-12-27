@@ -57,9 +57,6 @@ export default function HomePage() {
             حساب دارم
           </Link>
         ) : null}
-        <Link href="/settings" className="link-action hero-restore">
-          فایل پشتیبان دارم
-        </Link>
       </div>
     </section>
   );
