@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
+import { connectionEnv } from "../../scripts/db/backup.mjs";
 import { findPending } from "../../scripts/db/migrate.mjs";
 import { createTestDatabase, skipWithoutDatabase, type TestDatabase } from "../server/test-database";
 import { createGpgKey } from "./gpg-key";
@@ -60,7 +61,11 @@ describe("deploy script", { skip: process.platform === "win32" }, () => {
   }
 
   function deploy(...args: string[]) {
-    const { status, stdout, stderr } = spawnSync("bash", [path.join(APP, "deploy/vorood-autodeploy"), ...args], {
+    return run("vorood-autodeploy", args);
+  }
+
+  function run(script: string, args: string[], env: Record<string, string> = {}) {
+    const { status, stdout, stderr } = spawnSync("bash", [path.join(APP, "deploy", script), ...args], {
       encoding: "utf8",
       env: {
         ...process.env,
@@ -74,6 +79,7 @@ describe("deploy script", { skip: process.platform === "win32" }, () => {
         GIT_CONFIG_COUNT: "1",
         GIT_CONFIG_KEY_0: `url.${at("remote.git")}.insteadOf`,
         GIT_CONFIG_VALUE_0: `${URL}.git`,
+        ...env,
       },
     });
     return { status, log: stdout + stderr };
@@ -226,6 +232,43 @@ describe("deploy script", { skip: process.platform === "win32" }, () => {
       commit({ "app.txt": "no new tables" });
       assert.equal(deploy().status, 0);
       assert.equal(backups().length, 1);
+    });
+
+    test("without a backup key, the dump stays on this server", async () => {
+      fs.rmSync(at("etc/vorood/backup-key.asc"));
+      const script = at("usr/local/sbin/vorood-local-backup");
+      fs.mkdirSync(path.dirname(script), { recursive: true });
+      fs.writeFileSync(script, "#!/bin/bash\nexit 1\n", { mode: 0o755 });
+      const noBackup = deploy();
+      assert.match(noBackup.log, /nothing was migrated/);
+      assert.equal((await findPending(database.url)).length > 0, true);
+
+      const settings = connectionEnv(database.url);
+      const variables = Object.entries({ ...settings, VOROOD_BACKUP_DATABASE: settings.PGDATABASE });
+      const exports = variables.map(([name, value]) => `export ${name}='${value}'\n`).join("");
+      const real = path.join(APP, "deploy/vorood-local-backup");
+      fs.writeFileSync(script, `#!/bin/bash\n${exports}exec "${real}" "$@"\n`);
+      const deployed = deploy("--force");
+      assert.equal(deployed.status, 0, deployed.log);
+      assert.deepEqual(await findPending(database.url), []);
+
+      const dir = at("var/backups/vorood-local");
+      const dumps = (kind: string) => fs.readdirSync(dir).filter((name) => name.startsWith(`vorood-${kind}`));
+      assert.equal(dumps("before-deploy").length, 1);
+      assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
+
+      for (let day = 1; day <= 9; day++) fs.writeFileSync(path.join(dir, `vorood-daily-2020-01-0${day}T000000Z.dump`), "");
+      assert.equal(run("vorood-local-backup", ["daily"], Object.fromEntries(variables)).status, 0);
+      const daily = dumps("daily").sort();
+      assert.equal(daily.length, 7);
+      const newest = path.join(dir, daily.at(-1)!);
+      assert.equal(fs.statSync(newest).mode & 0o777, 0o600);
+      const list = execFileSync("pg_restore", ["--list", newest], { encoding: "utf8" });
+      assert.match(list, /TABLE DATA public diary_entries/);
+
+      const broken = run("vorood-local-backup", ["daily"], { ...Object.fromEntries(variables), VOROOD_BACKUP_DATABASE: "missing" });
+      assert.notEqual(broken.status, 0);
+      assert.deepEqual(dumps("daily").sort(), daily, "a failed dump leaves the older ones alone");
     });
 
     test("a failed migration or backup keeps the old version running", () => {
