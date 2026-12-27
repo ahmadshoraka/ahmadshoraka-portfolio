@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly local dump of the Vorood database
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Tehran
+Persistent=true
+Unit=vorood-local-backup.service
+
+[Install]
+WantedBy=timers.target

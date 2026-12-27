@@ -17,6 +17,7 @@ CACHE_DIR=$ROOT/var/cache/vorood-npm
 BACKUP_DIR=$ROOT/var/backups/vorood
 ENV_FILE=$ROOT/etc/vorood/vorood.env
 BACKUP_KEY=$ROOT/etc/vorood/backup-key.asc
+LOCAL_BACKUP=$ROOT/usr/local/sbin/vorood-local-backup
 LOCK=$ROOT/run/vorood-autodeploy.lock
 FAILED=$STATE_DIR/failed-deploy
 SERVICE=vorood.service
@@ -146,9 +147,13 @@ if [[ -f "$ENV_FILE" ]] && as_app node "--env-file=$ENV_FILE" -e \
     fail "could not read the database state"
   if [[ -n "$pending" ]]; then
     log "backing up before applying: ${pending//$'\n'/, }"
-    as_app env "BACKUP_DIR=$BACKUP_DIR" "BACKUP_KEY=$BACKUP_KEY" \
-      node "--env-file=$ENV_FILE" scripts/db/backup.mjs before-deploy ||
-      fail "backup failed, so nothing was migrated"
+    if [[ -f "$BACKUP_KEY" ]]; then
+      as_app env "BACKUP_DIR=$BACKUP_DIR" "BACKUP_KEY=$BACKUP_KEY" \
+        node "--env-file=$ENV_FILE" scripts/db/backup.mjs before-deploy ||
+        fail "backup failed, so nothing was migrated"
+    else
+      "$LOCAL_BACKUP" before-deploy || fail "backup failed, so nothing was migrated"
+    fi
     as_app node "--env-file=$ENV_FILE" scripts/db/migrate.mjs || fail "migration failed"
   fi
 fi
