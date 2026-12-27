@@ -42,12 +42,14 @@ jobs:
           cache-dependency-path: vorood/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: shellcheck deploy/vorood-autodeploy
       - run: npm run typecheck
       - run: npm run test:unit
         env:
           TEST_DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/postgres
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y nginx
       - name: Browser test
         env:
           E2E_OUT_DIR: ${{ runner.temp }}/e2e

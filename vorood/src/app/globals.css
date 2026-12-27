@@ -189,7 +189,11 @@ textarea {
   line-height: 1.7;
 }
 
-.save-warning a,
+.move-notice .settings-actions {
+  margin-top: 0.6rem;
+}
+
+.save-warning a:not(.btn),
 .settings-notice a {
   color: var(--accent);
   font-weight: 700;

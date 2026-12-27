@@ -1,0 +1,20 @@
+[Unit]
+Description=Vorood Next.js app
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=vorood
+Group=vorood
+WorkingDirectory=/opt/vorood/current
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+# Login and database settings. The app runs without this file, with accounts off.
+EnvironmentFile=-/etc/vorood/vorood.env
+ExecStart=/usr/local/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

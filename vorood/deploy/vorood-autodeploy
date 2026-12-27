@@ -1,0 +1,176 @@
+#!/bin/bash
+# Deploys origin/main of Vorood. Installed by hand as /usr/local/sbin/vorood-autodeploy
+# and started by a timer; it runs as root, so a merge never changes this file by itself.
+#
+# Every version is built in a folder of its own, and /opt/vorood/current points to
+# the one being served. Nothing changes for users until the new one is ready.
+set -euo pipefail
+
+# The VOROOD_ variables below are only for tests.
+ROOT=${VOROOD_DEPLOY_ROOT:-}
+REPO=$ROOT/opt/ahmadshoraka-portfolio
+EXPECTED_URL=https://github.com/ahmadshoraka/ahmadshoraka-portfolio
+RELEASES=$ROOT/opt/vorood/releases
+CURRENT=$ROOT/opt/vorood/current
+STATE_DIR=$ROOT/var/lib/vorood
+CACHE_DIR=$ROOT/var/cache/vorood-npm
+BACKUP_DIR=$ROOT/var/backups/vorood
+ENV_FILE=$ROOT/etc/vorood/vorood.env
+BACKUP_KEY=$ROOT/etc/vorood/backup-key.asc
+LOCK=$ROOT/run/vorood-autodeploy.lock
+FAILED=$STATE_DIR/failed-deploy
+SERVICE=vorood.service
+HEALTH_URL=http://127.0.0.1:3000/api/health
+HEALTH_TRIES=${VOROOD_HEALTH_TRIES:-30}
+APP_PATH=${VOROOD_DEPLOY_PATH:-/usr/local/bin:/usr/bin:/bin}
+
+FORCE=0
+[[ "${1:-}" == "--force" ]] && FORCE=1
+
+log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  log "must run as root"
+  exit 1
+fi
+
+mkdir -p "$RELEASES" "$STATE_DIR" "$CACHE_DIR"
+chown vorood:vorood "$RELEASES" "$CACHE_DIR"
+exec 9>"$LOCK"
+if ! flock -n 9; then
+  log "another deploy or a backup is running; skip"
+  exit 0
+fi
+
+# Database settings come only from the settings file, never from the shell of whoever
+# runs this by hand.
+as_app() {
+  runuser -u vorood -- env -u DATABASE_URL -u VOROOD_AUTH "PATH=$APP_PATH" \
+    "HOME=$CACHE_DIR" "npm_config_cache=$CACHE_DIR/npm" NEXT_TELEMETRY_DISABLED=1 "$@"
+}
+
+is_healthy() {
+  systemctl is-active --quiet "$SERVICE" && curl -fsS -m 3 "$HEALTH_URL" >/dev/null 2>&1
+}
+
+restart_and_check() {
+  systemctl restart "$SERVICE" || true
+  local try
+  for ((try = 0; try < HEALTH_TRIES; try++)); do
+    if is_healthy; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+# One step, so there is never a moment without a current version.
+point_current_to() {
+  ln -sfn "$1" "$CURRENT.new"
+  mv -T "$CURRENT.new" "$CURRENT"
+}
+
+if [[ ! -d "$REPO/.git" ]]; then
+  log "missing git checkout at $REPO"
+  exit 1
+fi
+remote_url="$(as_app git -C "$REPO" config --get remote.origin.url)"
+if [[ "${remote_url%.git}" != "$EXPECTED_URL" ]]; then
+  log "refusing unexpected remote: $remote_url"
+  exit 1
+fi
+
+# Fetch only main. Never deploy unmerged branches or tags.
+as_app git -C "$REPO" fetch --quiet --prune origin refs/heads/main:refs/remotes/origin/main
+target="$(as_app git -C "$REPO" rev-parse refs/remotes/origin/main)"
+
+# Compare with what is really being served. The state of the checkout says nothing
+# about whether the last build worked.
+previous=""
+if [[ -L "$CURRENT" && -d "$CURRENT" ]]; then previous="$(readlink -f "$CURRENT")"; fi
+serving="$(basename "$previous")"
+serving="${serving%%-*}"
+
+if [[ "$FORCE" -ne 1 && "$serving" == "$target" ]]; then
+  if is_healthy; then
+    log "already serving origin/main $target"
+    exit 0
+  fi
+  log "serving $target but it is down; restarting"
+  if restart_and_check; then
+    log "back up"
+    exit 0
+  fi
+fi
+
+failures=0
+if [[ -f "$FAILED" ]]; then
+  read -r failed_sha failed_count failed_at <"$FAILED"
+  if [[ "$failed_sha" == "$target" ]]; then
+    failures=$failed_count
+    # 5, 10, 20, 40, then 60 minutes, so a broken commit does not keep the server busy.
+    wait_seconds=$((failures > 4 ? 3600 : 300 * 2 ** (failures - 1)))
+    remaining=$((failed_at + wait_seconds - $(date +%s)))
+    if [[ "$FORCE" -ne 1 && "$remaining" -gt 0 ]]; then
+      log "deploying $target failed $failures time(s); still serving ${serving:-nothing}; next try in ${remaining}s"
+      exit 0
+    fi
+  fi
+fi
+
+release="$RELEASES/$target-$(date +%s)"
+
+fail() {
+  trap - ERR TERM
+  printf '%s %s %s\n' "$target" "$((failures + 1))" "$(date +%s)" >"$FAILED"
+  if [[ "$(readlink -f "$CURRENT")" != "$release" ]]; then rm -rf "$release"; fi
+  log "$1; still serving ${serving:-nothing}"
+  exit 1
+}
+trap 'fail "deploying $target stopped at line $LINENO"' ERR
+trap 'fail "deploying $target was interrupted"' TERM
+
+log "building $target (serving ${serving:-nothing})"
+as_app mkdir "$release"
+as_app git -C "$REPO" archive "$target" vorood | as_app tar -x -C "$release" --strip-components=1
+cd "$release"
+as_app npm ci --no-audit --no-fund || fail "npm ci failed for $target"
+# Keep the build under the 1.9 GiB host limit.
+as_app env NODE_ENV=production NODE_OPTIONS=--max-old-space-size=768 npm run build ||
+  fail "build failed for $target"
+
+# The database is only touched once accounts are on.
+# shellcheck disable=SC2016 # the script text is for node
+if [[ -f "$ENV_FILE" ]] && as_app node "--env-file=$ENV_FILE" -e \
+  'process.exit(process.env.VOROOD_AUTH === "on" && process.env.DATABASE_URL ? 0 : 1)'; then
+  pending="$(as_app node "--env-file=$ENV_FILE" scripts/db/migrate.mjs --pending)" ||
+    fail "could not read the database state"
+  if [[ -n "$pending" ]]; then
+    log "backing up before applying: ${pending//$'\n'/, }"
+    as_app env "BACKUP_DIR=$BACKUP_DIR" "BACKUP_KEY=$BACKUP_KEY" \
+      node "--env-file=$ENV_FILE" scripts/db/backup.mjs before-deploy ||
+      fail "backup failed, so nothing was migrated"
+    as_app node "--env-file=$ENV_FILE" scripts/db/migrate.mjs || fail "migration failed"
+  fi
+fi
+
+point_current_to "$release"
+if ! restart_and_check; then
+  log "$target does not answer"
+  systemctl --no-pager --full status "$SERVICE" || true
+  if [[ -n "$previous" ]]; then
+    # Safe after a migration too: migrations only add things.
+    point_current_to "$previous"
+    if restart_and_check; then log "went back to $serving"; else log "$serving does not answer either"; fi
+  fi
+  fail "health check failed for $target"
+fi
+trap - ERR TERM
+
+rm -f "$FAILED"
+printf '%s\n' "$target" >"$STATE_DIR/deployed-sha"
+log "deployed origin/main $target"
+
+# Keep the previous version for going back by hand.
+for old in "$RELEASES"/*; do
+  if [[ "$old" != "$release" && "$old" != "$previous" ]]; then rm -rf "$old"; fi
+done

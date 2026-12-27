@@ -1,0 +1,99 @@
+# فایل‌های سرور
+
+این پوشه نسخه مرجع تنظیمات VPS است. هیچ‌کدام با merge خودکار نصب نمی‌شوند. دستورها را با `root` و از پوشه `vorood/deploy` نسخه‌ای که نصب می‌کنید اجرا کنید.
+
+| فایل | جای نصب |
+| --- | --- |
+| `vorood-autodeploy` | `/usr/local/sbin/vorood-autodeploy` (0755) |
+| `systemd/*` | `/etc/systemd/system/` |
+| `nginx/vorood-proxy.conf` | `/etc/nginx/snippets/vorood-proxy.conf` |
+| `nginx/vorood-http.conf` یا `nginx/vorood-https.conf` | `/etc/nginx/sites-available/vorood` |
+| `postgres/vorood.conf` | `/etc/postgresql/<version>/main/conf.d/vorood.conf` |
+| `vorood.env.example` | `/etc/vorood/vorood.env` (0640، `root:vorood`) |
+
+## ۱. استقرار تازه (بدون دامنه هم می‌شود)
+
+ترتیب مهم است: سرویس تازه از `/opt/vorood/current` اجرا می‌شود و این پوشه را اولین استقرار می‌سازد.
+
+```bash
+systemctl stop vorood-autodeploy.timer
+cp -a /usr/local/sbin/vorood-autodeploy /root/vorood-autodeploy.old
+cp -a /etc/systemd/system/vorood.service /root/vorood.service.old
+install -m 0755 vorood-autodeploy /usr/local/sbin/vorood-autodeploy
+install -d -m 0755 /opt/vorood
+vorood-autodeploy                      # می‌سازد؛ سایت هنوز از پوشه قبلی بالاست
+install -m 0644 systemd/vorood.service systemd/vorood-autodeploy.* /etc/systemd/system/
+systemctl daemon-reload
+systemctl restart vorood.service
+curl -fsS http://127.0.0.1:3000/api/health
+systemctl start vorood-autodeploy.timer
+```
+
+اگر سایت بالا نیامد، دو فایل `.old` را برگردانید، `daemon-reload` و restart کنید.
+
+رفتار اسکریپت:
+
+- هر نسخه در `/opt/vorood/releases` جدا ساخته می‌شود و نسخه قبلی تا آماده‌شدن آن روشن است.
+- استقرار ناموفق بعد از ۵، ۱۰، ۲۰، ۴۰ و سپس هر ۶۰ دقیقه دوباره امتحان می‌شود. commit تازه یا `vorood-autodeploy --force` منتظر نمی‌ماند.
+- اگر نسخه تازه جواب ندهد، نسخه قبلی برمی‌گردد.
+- اگر حساب روشن باشد و migration تازه‌ای باشد، اول بکاپ گرفته می‌شود. خطای هرکدام استقرار را متوقف می‌کند.
+- نسخه قبلی بعد از migration هم باید کار کند. پس migration فقط اضافه می‌کند و چیزی را حذف یا عوض نمی‌کند.
+
+وضعیت: `journalctl -u vorood-autodeploy -n 50` و `readlink /opt/vorood/current`.
+
+## ۲. دیتابیس و تنظیمات
+
+```bash
+install -d -m 0750 -o root -g vorood /etc/vorood
+install -m 0640 -o root -g vorood vorood.env.example /etc/vorood/vorood.env   # مقدارها را عوض کنید
+install -d -m 0700 -o vorood -g vorood /var/backups/vorood
+```
+
+نقش `vorood` در PostgreSQL مالک دیتابیس `vorood` است و superuser نیست. دیتابیس فقط روی `localhost` گوش می‌دهد.
+
+## ۳. بکاپ
+
+کلید را روی کامپیوتر خودتان بسازید. کلید خصوصی هیچ‌وقت روی سرور نرود و دو نسخه از آن نگه دارید؛ بدون آن هیچ بکاپی باز نمی‌شود.
+
+```bash
+gpg --quick-generate-key vorood-backup future-default default never
+gpg --armor --export vorood-backup > backup-key.asc    # فقط همین به /etc/vorood/backup-key.asc برود (0644)
+```
+
+```bash
+install -m 0644 systemd/vorood-backup.* /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now vorood-backup.timer
+```
+
+- هر شب ساعت ۳:۳۰ تهران اجرا می‌شود و هم‌زمان با build نیست. تا وقتی حساب خاموش است کاری نمی‌کند.
+- ۷ بکاپ روزانه، ۳ هفتگی و ۳ بکاپِ پیش از migration می‌ماند و هیچ‌کدام از ۲۹ روز قدیمی‌تر نمی‌شود. پاک‌کردن فقط بعد از بکاپ موفق است، پس اگر بکاپ‌ها خراب شد زود درستش کنید؛ صفحه حریم خصوصی قول ۳۰ روز می‌دهد.
+- برای کپی بیرون از سرور، برنامه اجرایی `/etc/vorood/copy-backup` را بسازید. دو فایل را به‌عنوان ورودی می‌گیرد و با کاربر `vorood` اجرا می‌شود. نسخه‌های آنجا هم باید تا ۳۰ روز پاک شوند. تا وقتی این برنامه نیست، بکاپ فقط روی همین سرور است.
+- خطای بکاپ خبر نمی‌دهد. فعلاً با `systemctl status vorood-backup` نگاه کنید.
+
+آزمون بازگردانی، ماهی یک‌بار، روی کامپیوتری که کلید خصوصی دارد. فایل `.json` کنار بکاپ هم لازم است و نسخه PostgreSQL آن کامپیوتر باید با سرور یکی باشد:
+
+```bash
+TEST_DATABASE_URL=postgres://… node scripts/db/restore-backup.mjs vorood-daily-….dump.gpg
+```
+
+این دستور در دیتابیس موقت بازمی‌گرداند، تعداد ردیف‌ها را مقایسه و دیتابیس موقت را پاک می‌کند. بازگردانی واقعی به دیتابیس خالی با `DATABASE_URL=… node scripts/db/restore-backup.mjs فایل --for-real` است. از همان کامپیوتر با تونل SSH وصل شوید تا کلید به سرور نرود. حساب‌هایی که بعد از آن بکاپ حذف شده‌اند برمی‌گردند و باید دوباره حذف شوند.
+
+## ۴. دامنه و HTTPS
+
+`vorood.example` را در `nginx/vorood-https.conf` عوض کنید. گواهی باید پیش از نصب این فایل آماده باشد. بعد:
+
+```bash
+nginx -t && systemctl reload nginx
+```
+
+سپس `APP_ORIGIN` را تنظیم و سرویس را restart کنید. نشانی IP عمداً redirect نمی‌شود: مرورگر وعده‌های ذخیره‌شده را به نشانی تازه نمی‌دهد، پس دوستان باید آنجا فایل پشتیبان بگیرند.
+
+## پیش از روشن‌کردن حساب
+
+`VOROOD_AUTH=on` را نگذارید تا همه این‌ها روی خود سرور دیده شود:
+
+- [ ] `nginx -T` نشان می‌دهد هر `proxy_pass`، مخصوصاً در بلوک HTTPS، هر چهار header فایل `vorood-proxy.conf` را دارد.
+- [ ] `curl -H 'X-Forwarded-Proto: https' http://188.212.98.190/api/auth/session` می‌گوید `"enabled":false`.
+- [ ] HTTPS کار می‌کند و تمدید گواهی آزمایش شده است.
+- [ ] یک بکاپ از سرور بیرون رفته و واقعاً بازگردانده شده است.
+- [ ] حافظه هنگام build با PostgreSQL روشن کافی است.

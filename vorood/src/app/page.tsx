@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAccount } from "@/components/account/use-account";
 import { LoadingScreen } from "@/components/loading-screen";
+import { MoveNotice } from "@/components/move-notice";
 import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 
@@ -40,6 +41,7 @@ export default function HomePage() {
 
   return (
     <section className="hero-landing">
+      <MoveNotice />
       <h1 className="hero-brand">ورود</h1>
       <p className="hero-line">کالری ورودی به بدن، ساده و قابل پیگیری.</p>
       <p className="hero-sub">
