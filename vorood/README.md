@@ -56,6 +56,18 @@ npm run test:foods    # بررسی داده؛ قبل از هر build هم خود
 
 منابع: [USDA FoodData Central](https://fdc.nal.usda.gov/)، [FAO Food composition tables for the Near East](https://www.fao.org/4/x6879e/x6879e00.htm)، [ترکیب زرشک](https://pmc.ncbi.nlm.nih.gov/articles/PMC8902769/).
 
+## تست
+
+```bash
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run build && npm start   # در یک ترمینال
+npm run test:e2e             # در ترمینال دیگر
+```
+
+GitHub همین مراحل را روی هر PR اجرا می‌کند (`.github/workflows/vorood-ci.yml`). هر merge به `main` مستقیم روی سایت زنده منتشر می‌شود، پس فقط با تست سبز merge کنید.
+
 ## سلامت API
 
 `GET /api/health`

@@ -54,7 +54,6 @@ export function NavigationProgress() {
   useEffect(() => {
     hide();
     // pathname change means the destination rendered
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   useEffect(() => {

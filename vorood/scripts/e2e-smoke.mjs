@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import fs from "fs";
 import path from "path";
 
-const outDir = "/opt/cursor/artifacts";
+const outDir = process.env.E2E_OUT_DIR || "/opt/cursor/artifacts";
 fs.mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch({ headless: true });
