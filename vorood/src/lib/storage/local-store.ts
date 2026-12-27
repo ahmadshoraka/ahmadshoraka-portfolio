@@ -1,5 +1,5 @@
 import type { ChatMessage, DiaryEntry, UserProfile } from "../types";
-import { parseSync, queueLocalChanges, type SyncedData } from "../sync/state";
+import { parseSync, queueForStored, queueLocalChanges, type SyncedData } from "../sync/state";
 import { BEFORE_ACCOUNT_KEY, DAMAGED_PREFIX, STORAGE_KEYS } from "./keys";
 import { parseChat, parseDiary, parseProfile } from "./parse";
 
@@ -87,21 +87,25 @@ function readStorage(): SyncedData {
 /**
  * Two keys cannot be written as one step. The queue goes first for the user's own
  * changes and last for the server's, so a stop in between never loses a change.
+ * Returns the first part that did not fit; the parts before it are stored.
  */
-function writeStorage(change: Partial<SyncedData>, queueFirst: boolean): boolean {
+function writeStorage(
+  change: Partial<SyncedData>,
+  queueFirst: boolean,
+): keyof SyncedData | null {
   const order = queueFirst
     ? (["sync", "diary", "chat", "profile"] as const)
     : (["diary", "chat", "profile", "sync"] as const);
-  try {
-    for (const name of order) {
-      const value = change[name];
+  for (const name of order) {
+    const value = change[name];
+    try {
       if (value) window.localStorage.setItem(STORAGE_KEYS[name], JSON.stringify(value));
       else if (value === null) window.localStorage.removeItem(STORAGE_KEYS[name]);
+    } catch {
+      return name;
     }
-    return true;
-  } catch {
-    return false;
   }
+  return null;
 }
 
 /** Puts back the exact text from before a change that only half fitted. */
@@ -166,11 +170,17 @@ export function updateLocalData(
   // After a failed save, earlier changes are also missing from storage.
   const toWrite = before.saveFailed ? next : patch;
   const rawBefore = new Map(Object.values(STORAGE_KEYS).map((key) => [key, readRaw(key)]));
-  const saved = writeStorage(toWrite, source !== "sync");
+  const storedSync = toWrite.sync ? readJson(STORAGE_KEYS.sync, parseSync) : null;
+  const failedPart = writeStorage(toWrite, source !== "sync");
+  const saved = failedPart === null;
   if (!saved && discardIfNotSaved) {
     undoWrite(rawBefore);
     publish(before.saveFailed ? before : readStorage(), before.saveFailed);
     return false;
+  }
+  if (!saved && failedPart !== "sync" && source !== "sync" && toWrite.sync && storedSync) {
+    const sync = queueForStored(storedSync, toWrite.sync, failedPart !== "diary");
+    writeStorage({ sync }, true);
   }
   publish(next, !saved);
   return saved;

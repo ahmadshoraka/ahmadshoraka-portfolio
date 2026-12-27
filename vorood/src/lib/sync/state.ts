@@ -92,6 +92,34 @@ export function queueLocalChanges(
   };
 }
 
+/**
+ * The queue to store after a save that did not fit completely. It may only name what is
+ * stored: a meal whose edit did not fit would be sent in its old version after a reload,
+ * and could replace a newer edit from another device.
+ *
+ * What was already waiting keeps waiting, but under its latest change id. If the newer
+ * version was sent from memory, the server then ignores the older one.
+ */
+export function queueForStored(
+  stored: SyncState,
+  latest: SyncState,
+  diarySaved: boolean,
+): SyncState {
+  const latestChange = new Map(latest.outbox.map((item) => [item.id, item.change]));
+  return {
+    ...stored,
+    outbox: diarySaved
+      ? latest.outbox
+      : stored.outbox.map((item) => ({ ...item, change: latestChange.get(item.id) ?? item.change })),
+    unsendable: diarySaved ? latest.unsendable : stored.unsendable,
+    // The profile is written last, so after a failure it is never the new one.
+    profileChange: stored.profileChange && {
+      ...stored.profileChange,
+      change: latest.profileChange?.change ?? stored.profileChange.change,
+    },
+  };
+}
+
 /** Offers everything on this device to the account, without replacing what is already there. */
 export function queueEverything(
   data: LocalData,
