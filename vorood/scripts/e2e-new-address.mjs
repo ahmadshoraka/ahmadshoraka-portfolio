@@ -137,6 +137,8 @@ async function until(what, check) {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
+const savedApps = (page) =>
+  page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith("vorood-app-")));
 async function store(page, origin, data) {
   await page.goto(`${origin}/manifest.webmanifest`);
   await page.evaluate((entries) => {
@@ -167,7 +169,10 @@ const rules = [IP, DOMAIN].flatMap((host) => [
   `MAP ${host}:443 127.0.0.1:${HTTPS_PORT}`,
   `MAP ${host}:80 127.0.0.1:${HTTP_PORT}`,
 ]);
-const browser = await chromium.launch({ args: [`--host-resolver-rules=${rules.join(", ")}`] });
+const browser = await chromium.launch({
+  // Service workers do not follow ignoreHTTPSErrors.
+  args: [`--host-resolver-rules=${rules.join(", ")}`, "--ignore-certificate-errors"],
+});
 
 try {
   const errors = [];
@@ -207,6 +212,7 @@ try {
   await phone.goto(`${HTTP_IP}/`);
   await phone.getByText("نشانی ورود عوض شده").waitFor();
   assert.equal(await notice(phone).count(), 0);
+  assert.equal(await phone.evaluate(() => "serviceWorker" in navigator), false);
 
   // One tap moves the diary. A meal that is newer at the new address stays as it is.
   const old = JSON.parse(
@@ -296,7 +302,8 @@ try {
   assert.deepEqual(await diary(again), left);
   await again.close();
 
-  // Later: a domain. One meal has not reached the account when the address changes.
+  // Later: a domain. The app at the old address is stored for offline use, and one meal
+  // has not reached the account when the address changes.
   await secure.route("**/api/sync", (route) => route.abort());
   await secure.goto(`${HTTPS_IP}/log`, { waitUntil: "networkidle" });
   await secure.getByRole("tab", { name: "دستی", exact: true }).click();
@@ -304,6 +311,7 @@ try {
   await secure.getByLabel("کالری", { exact: true }).fill("310");
   await press(secure, "ثبت دستی");
   await secure.waitForURL("**/today");
+  await until("app is stored", async () => (await savedApps(secure)).length === 1);
   await stopNginx();
   await app.stop();
   app = await startServer(APP_PORT, {
@@ -320,6 +328,7 @@ try {
   }
   await secure.unroute("**/api/sync");
   await secure.goto(`${HTTPS_IP}/today`, { waitUntil: "networkidle" });
+  await until("old address is no longer stored", async () => (await savedApps(secure)).length === 0);
   await shot(secure, "new-address-notice-domain");
   const domain = await openMove(secure, "انتقال به نشانی تازه");
   assert.equal(domain.url(), `${HTTPS_DOMAIN}/move`);

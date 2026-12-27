@@ -44,7 +44,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fa" dir="rtl">
+    <html lang="fa" dir="rtl" data-build={process.env.VOROOD_BUILD}>
       <body className={`${iranSans.variable} ${iranSans.className} antialiased`}>
         <VoroodProvider>
           <NavigationProgress />

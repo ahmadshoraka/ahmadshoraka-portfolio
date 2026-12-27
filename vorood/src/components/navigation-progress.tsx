@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { getUpdateReady } from "@/lib/offline/client";
 
 const NAV_START_EVENT = "vorood:nav-start";
 
@@ -66,6 +67,11 @@ export function NavigationProgress() {
       if (!(anchor instanceof HTMLAnchorElement)) return;
       if (!isInternalNav(anchor)) return;
       show();
+      if (getUpdateReady()) {
+        // Next.js may have this page of the old version ready; a full load gets the new one.
+        event.preventDefault();
+        window.location.assign(anchor.href);
+      }
     }
 
     function onPopState() {
