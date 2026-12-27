@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountsFor } from "@/lib/server/account-gate";
-import { readAuthConfig } from "@/lib/server/auth-config";
+import { findNewAddress, readAuthConfig } from "@/lib/server/auth-config";
 
 const DATABASE_URL = "postgres://user@127.0.0.1/vorood";
 const on = (APP_ORIGIN: string) => readAuthConfig({ VOROOD_AUTH: "on", APP_ORIGIN, DATABASE_URL });
@@ -65,4 +65,13 @@ test("another address of the same server does not get accounts", () => {
   const local = on("http://localhost:3000");
   assert.ok(accountsFor(request({ host: "localhost:3000", "x-forwarded-proto": "http" }), local));
   assert.equal(accountsFor(request({ host: "188.212.98.190" }), local), null);
+});
+
+test("only visitors of another address hear about the new one", () => {
+  const env = { APP_ORIGIN: "https://vorood.example" };
+  assert.equal(findNewAddress("188.212.98.190", env), "https://vorood.example");
+  assert.equal(findNewAddress("Vorood.example", env), null);
+  assert.equal(findNewAddress("188.212.98.190", {}), null);
+  assert.equal(findNewAddress("188.212.98.190", { APP_ORIGIN: "http://localhost:3000" }), null);
+  assert.equal(findNewAddress("188.212.98.190", { APP_ORIGIN: "https://vorood.example/app" }), null);
 });

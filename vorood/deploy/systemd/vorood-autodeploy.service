@@ -1,0 +1,10 @@
+[Unit]
+Description=Vorood main-only auto-deploy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vorood-autodeploy
+Nice=10
+TimeoutStartSec=20min

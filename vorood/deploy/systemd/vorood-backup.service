@@ -1,0 +1,15 @@
+[Unit]
+Description=Encrypted backup of the Vorood database
+After=postgresql.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/vorood/current
+EnvironmentFile=/etc/vorood/vorood.env
+Environment=BACKUP_DIR=/var/backups/vorood
+Environment=BACKUP_KEY=/etc/vorood/backup-key.asc
+Environment=BACKUP_COPY_COMMAND=/etc/vorood/copy-backup
+# Shares the deploy lock, so a backup never runs next to a build.
+ExecStart=/usr/bin/flock -w 1800 /run/vorood-autodeploy.lock /usr/sbin/runuser -u vorood -- /usr/local/bin/node scripts/db/backup.mjs daily
+Nice=10
+TimeoutStartSec=45min

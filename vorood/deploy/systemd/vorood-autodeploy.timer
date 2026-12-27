@@ -1,0 +1,11 @@
+[Unit]
+Description=Poll origin/main and deploy Vorood
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=15s
+Unit=vorood-autodeploy.service
+
+[Install]
+WantedBy=timers.target

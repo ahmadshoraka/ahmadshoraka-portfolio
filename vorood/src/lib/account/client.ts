@@ -5,9 +5,16 @@ export type AccountState = {
   status: "loading" | "off" | "unreachable" | "signed-out" | "signed-in";
   signupOpen: boolean;
   user: AccountUser | null;
+  /** Set when the app has moved and this is the old address. */
+  newAddress: string | null;
 };
 
-export const LOADING_ACCOUNT: AccountState = { status: "loading", signupOpen: false, user: null };
+export const LOADING_ACCOUNT: AccountState = {
+  status: "loading",
+  signupOpen: false,
+  user: null,
+  newAddress: null,
+};
 
 let state = LOADING_ACCOUNT;
 let started = false;
@@ -22,21 +29,23 @@ export async function refreshAccount(): Promise<void> {
   try {
     const response = await fetch("/api/auth/session", { cache: "no-store" });
     if (response.status === 503) {
-      setState({ status: "unreachable", signupOpen: false, user: null });
+      setState({ status: "unreachable", signupOpen: false, user: null, newAddress: null });
       return;
     }
     const body = await response.json();
     if (!response.ok || !body.enabled) {
-      setState({ status: "off", signupOpen: false, user: null });
+      const newAddress = typeof body.newAddress === "string" ? body.newAddress : null;
+      setState({ status: "off", signupOpen: false, user: null, newAddress });
       return;
     }
     setState({
       status: body.user ? "signed-in" : "signed-out",
       signupOpen: body.signupOpen,
       user: body.user,
+      newAddress: null,
     });
   } catch {
-    setState({ status: "off", signupOpen: false, user: null });
+    setState({ status: "off", signupOpen: false, user: null, newAddress: null });
   }
 }
 

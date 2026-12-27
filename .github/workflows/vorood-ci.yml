@@ -20,11 +20,13 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Brings nginx, pg_dump and gpg in the versions of the server. The database below must
+    # have the same major version as pg_dump.
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: ci-only
         ports: ["5432:5432"]
@@ -42,6 +44,7 @@ jobs:
           cache-dependency-path: vorood/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: shellcheck deploy/vorood-autodeploy
       - run: npm run typecheck
       - run: npm run test:unit
         env:

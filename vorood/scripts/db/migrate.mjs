@@ -7,6 +7,22 @@ import pg from "pg";
 const MIGRATIONS_DIR = fileURLToPath(new URL("../../db/migrations", import.meta.url));
 const LOCK_ID = 7_867_663;
 
+/** Files this database has not seen yet. Changes nothing. */
+export async function findPending(connectionString, { dir = MIGRATIONS_DIR } = {}) {
+  const client = new pg.Client({ connectionString });
+  await client.connect();
+  try {
+    const { rows: tables } = await client.query("SELECT to_regclass('schema_migrations') AS found");
+    const { rows } = tables[0].found
+      ? await client.query("SELECT name FROM schema_migrations")
+      : { rows: [] };
+    const known = new Set(rows.map((row) => row.name));
+    return fs.readdirSync(dir).filter((name) => name.endsWith(".sql") && !known.has(name)).sort();
+  } finally {
+    await client.end();
+  }
+}
+
 /**
  * Applies the SQL files that this database has not seen yet, each in its own
  * transaction. Safe to run twice or from two processes at once.
@@ -59,6 +75,10 @@ export async function migrate(connectionString, { dir = MIGRATIONS_DIR } = {}) {
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set.");
+  if (process.argv.includes("--pending")) {
+    for (const name of await findPending(process.env.DATABASE_URL)) console.log(name);
+    return;
+  }
   const applied = await migrate(process.env.DATABASE_URL);
   console.log(applied.length > 0 ? `Applied: ${applied.join(", ")}` : "Database is up to date.");
 }
