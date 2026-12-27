@@ -4,6 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Spinner } from "@/components/spinner";
+import { useVorood } from "@/components/vorood-provider";
 
 const NAV = [
   {
@@ -56,6 +57,19 @@ function NavPendingIcon({ icon }: { icon: ReactNode }) {
   return pending ? <Spinner size="sm" label="در حال باز کردن" /> : icon;
 }
 
+const SETTINGS_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+    <path
+      d="M4 7.5h8.5M18.5 7.5H20M4 16.5h1.5M11.5 16.5H20"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+    <circle cx="15.5" cy="7.5" r="2.6" stroke="currentColor" strokeWidth="1.8" />
+    <circle cx="8.5" cy="16.5" r="2.6" stroke="currentColor" strokeWidth="1.8" />
+  </svg>
+);
+
 function BrandPendingMark() {
   const { pending } = useLinkStatus();
   return pending ? (
@@ -78,6 +92,7 @@ export function AppShell({
   variant?: "default" | "chat" | "log";
 }) {
   const pathname = usePathname();
+  const { saveFailed } = useVorood();
   const modeClass =
     variant === "chat" ? "chat-mode" : variant === "log" ? "log-mode" : "";
   const frameClass = modeClass ? `app-frame ${modeClass}` : "app-frame";
@@ -89,8 +104,24 @@ export function AppShell({
         <Link href="/today" className="brand-mark" aria-label="ورود — صفحه امروز">
           <BrandPendingMark />
         </Link>
-        {title ? <p className="topbar-title">{title}</p> : <span />}
+        <div className="topbar-end">
+          {title ? <p className="topbar-title">{title}</p> : null}
+          <Link
+            href="/settings"
+            className="icon-action"
+            aria-label="تنظیمات"
+            aria-current={pathname === "/settings" ? "page" : undefined}
+          >
+            <NavPendingIcon icon={SETTINGS_ICON} />
+          </Link>
+        </div>
       </header>
+      {saveFailed ? (
+        <p className="save-warning" role="alert">
+          حافظه مرورگر پر است و تغییر آخر ذخیره نشد. قبل از بستن صفحه{" "}
+          <Link href="/settings">فایل پشتیبان بگیر</Link>.
+        </p>
+      ) : null}
       <main className={mainClass}>{children}</main>
       <nav className="bottom-nav" aria-label="ناوبری اصلی">
         {NAV.map((item) => {

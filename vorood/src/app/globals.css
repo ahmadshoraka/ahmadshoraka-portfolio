@@ -157,11 +157,76 @@ textarea {
   font-size: 0.86rem;
   font-weight: 500;
   color: var(--ink-soft);
-  max-width: 58%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: end;
+}
+
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 70%;
+}
+
+/* A full-size touch target that does not make the bar taller. */
+.topbar-end .icon-action {
+  margin-block: -0.7rem;
+  margin-inline-end: -0.6rem;
+}
+
+.save-warning {
+  flex-shrink: 0;
+  margin: 0.75rem 0 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.save-warning a,
+.settings-notice a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.settings-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.settings-hint {
+  margin: 0.8rem 0 0;
+  font-size: 0.84rem;
+}
+
+.settings-notice {
+  margin: 0.8rem 0 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--leaf-soft);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.settings-notice.error {
+  background: transparent;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.hero-restore {
+  justify-content: center;
 }
 
 .page-main {
@@ -1416,7 +1481,6 @@ textarea {
 
   .topbar-title {
     font-size: 0.95rem;
-    max-width: 70%;
   }
 
   .page-main {

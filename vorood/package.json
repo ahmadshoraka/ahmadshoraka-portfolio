@@ -12,7 +12,7 @@
     "test:foods": "node scripts/foods/build.mjs --check",
     "typecheck": "next typegen && tsc --noEmit",
     "test:unit": "node --import tsx --test \"tests/**/*.test.ts\"",
-    "test:e2e": "node scripts/e2e-smoke.mjs"
+    "test:e2e": "node scripts/e2e-smoke.mjs && node scripts/e2e-local-data.mjs"
   },
   "dependencies": {
     "idb": "^8.0.4",

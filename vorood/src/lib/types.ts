@@ -79,6 +79,13 @@ export type DiaryEntry = {
   createdAt: string;
 };
 
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+};
+
 export type DaySummary = {
   dateKey: string;
   calories: number;
