@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
 import { AccountPanel } from "@/components/account/account-panel";
+import { useSync } from "@/components/account/use-sync";
 import { AppShell } from "@/components/app-shell";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useVorood } from "@/components/vorood-provider";
@@ -24,6 +25,7 @@ export default function SettingsPage() {
     hasDifferentProfile,
     importBackup,
   } = useVorood();
+  const { owner } = useSync();
   const fileInput = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pending, setPending] = useState<BackupContent | null>(null);
@@ -91,8 +93,9 @@ export default function SettingsPage() {
       <section className="panel">
         <h2>پشتیبان اطلاعات</h2>
         <p className="muted">
-          پروفایل، وعده‌ها و گفتگوها فقط در همین مرورگر ذخیره می‌شوند. با فایل پشتیبان می‌توانی
-          آن‌ها را نگه داری یا به گوشی و مرورگر دیگری ببری.
+          {owner
+            ? "گفتگو با دستیار فقط در همین مرورگر است. فایل پشتیبان، وعده‌ها و پروفایلت را هم دارد."
+            : "پروفایل، وعده‌ها و گفتگوها فقط در همین مرورگر ذخیره می‌شوند. با فایل پشتیبان می‌توانی آن‌ها را نگه داری یا به گوشی و مرورگر دیگری ببری."}
         </p>
         <p className="budget-note">
           {diaryCount > 0

@@ -225,6 +225,10 @@ textarea {
   color: var(--danger);
 }
 
+.leave-device {
+  width: 100%;
+}
+
 .account-form {
   display: flex;
   flex-direction: column;

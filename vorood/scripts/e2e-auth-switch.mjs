@@ -27,12 +27,12 @@ async function askServer(port, settings, hosts) {
       // While accounts are off, the routes behave as if they did not exist. While on,
       // these requests have no Origin header and must be refused before any work.
       for (const path of ["signup", "login", "logout", "recover"].map((n) => `auth/${n}`).concat(
-        ["password", "recovery-code", "delete"].map((n) => `account/${n}`),
+        ["account/password", "account/recovery-code", "account/delete", "sync"],
       )) {
         const answer = await send("POST", `/api/${path}`, headers);
         assert.equal(answer.status, enabled ? 403 : 404, path);
       }
-      for (const path of ["/login", "/signup", "/recover", "/account", "/privacy"]) {
+      for (const path of ["/login", "/signup", "/recover", "/account", "/connect", "/privacy"]) {
         const page = await get(path, headers);
         // Next.js has already sent status 200 when the page turns out not to exist.
         assert.equal(page.body.includes('content="noindex"'), !enabled, path);

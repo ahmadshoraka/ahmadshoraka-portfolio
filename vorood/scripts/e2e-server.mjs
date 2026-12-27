@@ -8,6 +8,8 @@ const SETTINGS = ["VOROOD_AUTH", "APP_ORIGIN", "DATABASE_URL", "VOROOD_INVITE_CO
  * @param {Record<string, string>} settings
  */
 export async function startServer(port, settings) {
+  const occupied = await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false);
+  if (occupied) throw new Error(`Port ${port} is in use, probably by an earlier test run.`);
   const env = { ...process.env, ...settings };
   // Empty rather than missing, so a developer's .env.local cannot fill them in.
   for (const key of SETTINGS) if (!(key in settings)) env[key] = "";

@@ -28,6 +28,7 @@ export async function startTestApp(origin: string) {
     "account/password": await import("@/app/api/account/password/route"),
     "account/recovery-code": await import("@/app/api/account/recovery-code/route"),
     "account/delete": await import("@/app/api/account/delete/route"),
+    "/sync": await import("@/app/api/sync/route"),
     signup: await import("@/app/api/auth/signup/route"),
     login: await import("@/app/api/auth/login/route"),
     logout: await import("@/app/api/auth/logout/route"),
@@ -47,7 +48,7 @@ export async function startTestApp(origin: string) {
       const method = body === undefined ? "GET" : "POST";
       const route = routes[name][method];
       if (!route) throw new Error(`${name} has no ${method} handler`);
-      const request = new Request(`${origin}/api/${name.includes("/") ? name : `auth/${name}`}`, {
+      const request = new Request(`${origin}/api/${name.includes("/") ? name.replace(/^\//, "") : `auth/${name}`}`, {
         method,
         headers: {
           host: url.host,

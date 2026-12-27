@@ -226,3 +226,65 @@ test("files that are not a usable backup are refused", () => {
     reason: "newer_version",
   });
 });
+
+const connected = {
+  userId: "u1",
+  username: "ahmad",
+  epoch: "e1",
+  since: 5,
+  outbox: [],
+  profileChange: null,
+  unsendable: [],
+  profileUnsendable: false,
+};
+const SYNC = "vorood.sync.v1";
+
+test("on a connected device, only the user's own changes are queued for the account", async () => {
+  values.set(DIARY, JSON.stringify([meal("a"), meal("b"), meal("c")]));
+  values.set(SYNC, JSON.stringify(connected));
+  const tab = await openTab();
+  tab.updateLocalData(({ diary }) => ({
+    diary: [meal("new"), { ...diary[0], calories: 5 }, diary[2]],
+  }));
+  const queue = () =>
+    JSON.parse(values.get(SYNC)!).outbox.map((item: { id: string; deleted?: true }) =>
+      item.deleted ? `-${item.id}` : item.id,
+    );
+  assert.deepEqual(queue(), ["new", "a", "-b"]);
+  tab.updateLocalData(() => ({ diary: [meal("from-server")] }), { source: "sync" });
+  assert.deepEqual(queue(), ["new", "a", "-b"]);
+});
+
+test("without an account nothing about sync is stored", async () => {
+  const tab = await openTab();
+  tab.updateLocalData(() => ({ diary: [meal("a")] }));
+  assert.equal(values.has(SYNC), false);
+});
+
+test("an answer from the account that does not fit leaves this device as it was", async () => {
+  values.set(DIARY, JSON.stringify([meal("a")]));
+  values.set(SYNC, JSON.stringify(connected));
+  const tab = await openTab();
+  const before = new Map(values);
+  // Room for the longer diary, but not for the sync state written after it.
+  const longer = [meal("a", { name: "x".repeat(200) })];
+  quota = JSON.stringify(longer).length + values.get(SYNC)!.length;
+  const saved = tab.updateLocalData(
+    () => ({ diary: longer, sync: { ...connected, since: 6, unsendable: ["some-meal"] } }),
+    { source: "sync", discardIfNotSaved: true },
+  );
+  assert.equal(saved, false);
+  assert.deepEqual(values, before);
+  assert.equal(tab.getLocalSnapshot().sync?.since, 5);
+});
+
+test("leaving removes everything personal from the browser", async () => {
+  for (const [key, value] of Object.entries(oldBuild)) values.set(key, value);
+  values.set(SYNC, JSON.stringify(connected));
+  values.set("vorood.damaged.vorood.diary.v1.1", "[");
+  const tab = await openTab();
+  tab.keepCopyBeforeAccount("{}");
+  tab.eraseLocalData();
+  assert.deepEqual([...values.keys()], []);
+  assert.equal(tab.getLocalSnapshot().profile, null);
+});

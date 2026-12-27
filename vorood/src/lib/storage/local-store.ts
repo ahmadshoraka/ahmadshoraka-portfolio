@@ -1,5 +1,6 @@
 import type { ChatMessage, DiaryEntry, UserProfile } from "../types";
-import { DAMAGED_PREFIX, STORAGE_KEYS } from "./keys";
+import { parseSync, queueLocalChanges, type SyncedData } from "../sync/state";
+import { BEFORE_ACCOUNT_KEY, DAMAGED_PREFIX, STORAGE_KEYS } from "./keys";
 import { parseChat, parseDiary, parseProfile } from "./parse";
 
 export type LocalData = {
@@ -8,7 +9,7 @@ export type LocalData = {
   chat: ChatMessage[];
 };
 
-export type LocalSnapshot = LocalData & {
+export type LocalSnapshot = SyncedData & {
   ready: boolean;
   /** The last change is only in memory because the browser refused to store it. */
   saveFailed: boolean;
@@ -22,6 +23,7 @@ export const SERVER_SNAPSHOT: LocalSnapshot = {
   profile: null,
   diary: [],
   chat: [],
+  sync: null,
   ready: false,
   saveFailed: false,
   hasDamagedData: false,
@@ -73,24 +75,28 @@ function readJson<T>(key: string, parse: (value: unknown) => T | null): T | null
   return parsed;
 }
 
-function readStorage(): LocalData {
+function readStorage(): SyncedData {
   return {
     profile: readJson(STORAGE_KEYS.profile, parseProfile),
     diary: readJson(STORAGE_KEYS.diary, parseDiary)?.items ?? [],
     chat: readJson(STORAGE_KEYS.chat, parseChat)?.items ?? [],
+    sync: readJson(STORAGE_KEYS.sync, parseSync),
   };
 }
 
-function writeStorage(change: Partial<LocalData>): boolean {
+/**
+ * Two keys cannot be written as one step. The queue goes first for the user's own
+ * changes and last for the server's, so a stop in between never loses a change.
+ */
+function writeStorage(change: Partial<SyncedData>, queueFirst: boolean): boolean {
+  const order = queueFirst
+    ? (["sync", "diary", "chat", "profile"] as const)
+    : (["diary", "chat", "profile", "sync"] as const);
   try {
-    if (change.diary) {
-      window.localStorage.setItem(STORAGE_KEYS.diary, JSON.stringify(change.diary));
-    }
-    if (change.chat) window.localStorage.setItem(STORAGE_KEYS.chat, JSON.stringify(change.chat));
-    if (change.profile) {
-      window.localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(change.profile));
-    } else if (change.profile === null) {
-      window.localStorage.removeItem(STORAGE_KEYS.profile);
+    for (const name of order) {
+      const value = change[name];
+      if (value) window.localStorage.setItem(STORAGE_KEYS[name], JSON.stringify(value));
+      else if (value === null) window.localStorage.removeItem(STORAGE_KEYS[name]);
     }
     return true;
   } catch {
@@ -98,7 +104,17 @@ function writeStorage(change: Partial<LocalData>): boolean {
   }
 }
 
-function publish(data: LocalData, saveFailed: boolean): void {
+/** Puts back the exact text from before a change that only half fitted. */
+function undoWrite(before: Map<string, string | null>): void {
+  try {
+    for (const key of before.keys()) window.localStorage.removeItem(key);
+    for (const [key, raw] of before) if (raw !== null) window.localStorage.setItem(key, raw);
+  } catch {
+    // The old values fitted a moment ago, so this is not expected.
+  }
+}
+
+function publish(data: SyncedData, saveFailed: boolean): void {
   snapshot = { ...data, ready: true, saveFailed, hasDamagedData: listDamagedKeys().length > 0 };
   listeners.forEach((listener) => listener());
 }
@@ -116,32 +132,75 @@ export function getLocalSnapshot(): LocalSnapshot {
   return snapshot;
 }
 
+export type UpdateOptions = {
+  discardIfNotSaved?: boolean;
+  /**
+   * `user` and `backup` changes are queued for the account this device is
+   * connected to. `sync` changes come from the account and are not sent back.
+   */
+  source?: "user" | "backup" | "sync";
+};
+
 /**
  * Applies a change on top of what is stored now, not what this tab last saw,
  * so two open tabs do not erase each other's meals.
  * Returns false when the browser could not store it.
  */
 export function updateLocalData(
-  change: (current: LocalData) => Partial<LocalData>,
-  options: { discardIfNotSaved?: boolean } = {},
+  change: (current: SyncedData) => Partial<SyncedData>,
+  { discardIfNotSaved = false, source = "user" }: UpdateOptions = {},
 ): boolean {
   const before = getLocalSnapshot();
-  const current = before.saveFailed ? before : readStorage();
+  const current: SyncedData = before.saveFailed ? before : readStorage();
   const patch = change(current);
   if (patch.chat) patch.chat = patch.chat.slice(-CHAT_LIMIT);
-  const next: LocalData = {
+  const next: SyncedData = {
     profile: patch.profile === undefined ? current.profile : patch.profile,
     diary: patch.diary ?? current.diary,
     chat: patch.chat ?? current.chat,
+    sync: patch.sync === undefined ? current.sync : patch.sync,
   };
+  if (source !== "sync" && current.sync && (patch.diary || patch.profile)) {
+    next.sync = patch.sync = queueLocalChanges(current.sync, current, next, source === "backup");
+  }
   // After a failed save, earlier changes are also missing from storage.
-  const saved = writeStorage(before.saveFailed ? next : patch);
-  if (!saved && options.discardIfNotSaved) {
+  const toWrite = before.saveFailed ? next : patch;
+  const rawBefore = new Map(Object.values(STORAGE_KEYS).map((key) => [key, readRaw(key)]));
+  const saved = writeStorage(toWrite, source !== "sync");
+  if (!saved && discardIfNotSaved) {
+    undoWrite(rawBefore);
     publish(before.saveFailed ? before : readStorage(), before.saveFailed);
     return false;
   }
   publish(next, !saved);
   return saved;
+}
+
+export function keepCopyBeforeAccount(backup: string): boolean {
+  try {
+    window.localStorage.setItem(BEFORE_ACCOUNT_KEY, backup);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readCopyBeforeAccount(): string | null {
+  return readRaw(BEFORE_ACCOUNT_KEY);
+}
+
+/** The data stays on this device but no longer belongs to an account. */
+export function disconnectAccount(): void {
+  updateLocalData(() => ({ sync: null }), { source: "sync" });
+  window.localStorage.removeItem(BEFORE_ACCOUNT_KEY);
+}
+
+/** Removes everything personal from this browser. */
+export function eraseLocalData(): void {
+  for (const key of [...Object.values(STORAGE_KEYS), BEFORE_ACCOUNT_KEY, ...listDamagedKeys()]) {
+    window.localStorage.removeItem(key);
+  }
+  publish(readStorage(), false);
 }
 
 function onStorage(event: StorageEvent): void {

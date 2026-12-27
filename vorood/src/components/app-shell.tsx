@@ -3,6 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { AccountNotice } from "@/components/account/account-notice";
 import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 
@@ -122,6 +123,7 @@ export function AppShell({
           <Link href="/settings">فایل پشتیبان بگیر</Link>.
         </p>
       ) : null}
+      <AccountNotice />
       <main className={mainClass}>{children}</main>
       <nav className="bottom-nav" aria-label="ناوبری اصلی">
         {NAV.map((item) => {
