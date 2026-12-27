@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useSyncExternalStore,
   type ReactNode,
@@ -22,6 +23,7 @@ import {
   subscribeLocalData,
   updateLocalData,
 } from "@/lib/storage/local-store";
+import { startSync } from "@/lib/sync/engine";
 import type {
   ActivityLevel,
   ChatMessage,
@@ -86,6 +88,8 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     getLocalSnapshot,
     () => SERVER_SNAPSHOT,
   );
+
+  useEffect(() => startSync(), []);
 
   const dateKey = todayKey();
   const yesterdayKey = shiftDateKey(dateKey, -1);
@@ -208,7 +212,7 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
         added = addedMeals;
         return merged;
       },
-      { discardIfNotSaved: true },
+      { discardIfNotSaved: true, source: "backup" },
     );
     return saved ? added : null;
   }, []);

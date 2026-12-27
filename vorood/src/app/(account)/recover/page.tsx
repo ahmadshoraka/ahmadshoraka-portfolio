@@ -21,8 +21,8 @@ export default function RecoverPage() {
         <RecoveryCodePanel
           username={renewed.username}
           code={renewed.code}
-          doneLabel="برو به امروز"
-          onDone={() => router.push("/today")}
+          doneLabel="ادامه"
+          onDone={() => router.push("/connect")}
         />
       </AccountScreen>
     );

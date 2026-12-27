@@ -20,7 +20,7 @@ export default function LoginPage() {
           onSubmit={async (values) => {
             await accountRequest("auth/login", values);
             await refreshAccount();
-            router.push("/today");
+            router.push("/connect");
           }}
         >
           <UsernameField />

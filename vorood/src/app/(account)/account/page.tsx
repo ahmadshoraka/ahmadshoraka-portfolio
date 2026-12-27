@@ -5,10 +5,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccountForm, PasswordField } from "@/components/account/account-form";
 import { RecoveryCodePanel } from "@/components/account/recovery-code-panel";
+import { LeaveDevice } from "@/components/account/leave-device";
+import { SyncStatusText } from "@/components/account/sync-status";
 import { useAccount } from "@/components/account/use-account";
+import { useSync } from "@/components/account/use-sync";
 import { AppShell } from "@/components/app-shell";
 import { LoadingScreen } from "@/components/loading-screen";
 import { accountRequest, refreshAccount } from "@/lib/account/client";
+import { downloadText } from "@/lib/download";
+import { disconnectAccount, readCopyBeforeAccount } from "@/lib/storage/local-store";
 
 type Task = "password" | "code" | "delete";
 
@@ -25,7 +30,7 @@ export default function AccountPage() {
   const [newCode, setNewCode] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [leaving, setLeaving] = useState(false);
+  const connected = useSync().owner?.id === user?.id;
 
   useEffect(() => {
     if (status === "signed-out") router.replace("/login");
@@ -46,6 +51,8 @@ export default function AccountPage() {
   }
   if (!user) return <LoadingScreen message="در حال باز کردن حساب…" />;
 
+  const copyBefore = connected ? readCopyBeforeAccount() : null;
+
   function open(next: Task) {
     setTask(task === next ? null : next);
     setNewCode("");
@@ -53,16 +60,14 @@ export default function AccountPage() {
     setError("");
   }
 
+  /** Nothing on this device belongs to the account yet, so nothing is removed. */
   async function logOut() {
-    if (leaving) return;
-    setLeaving(true);
     setError("");
     try {
       await accountRequest("auth/logout");
       await refreshAccount();
     } catch (reason) {
       setError((reason as Error).message);
-      setLeaving(false);
     }
   }
 
@@ -72,22 +77,44 @@ export default function AccountPage() {
         <h2>
           حساب <bdi>{user.username}</bdi>
         </h2>
+        {connected ? (
+          <SyncStatusText />
+        ) : (
+          <p className="muted">
+            وعده‌های این دستگاه هنوز به حسابت وصل نشده.{" "}
+            <Link href="/connect" className="text-link">
+              وصل کن
+            </Link>
+          </p>
+        )}
         <p className="muted">
-          وعده‌هایت فعلاً فقط روی همین دستگاه‌اند و با حسابت جابه‌جا نمی‌شوند.{" "}
           <Link href="/privacy" className="text-link">
             چه چیزی روی سرور است؟
           </Link>
         </p>
-        <div className="settings-actions">
+        {copyBefore ? (
           <button
             type="button"
-            className="btn btn-ghost btn-block"
-            onClick={logOut}
-            disabled={leaving}
-            aria-busy={leaving}
+            className="link-action"
+            onClick={() =>
+              downloadText("vorood-before-account.json", copyBefore, "application/json")
+            }
           >
-            {leaving ? "در حال خروج…" : "خروج از حساب"}
+            دانلود نسخه پیش از وصل شدن این دستگاه
           </button>
+        ) : null}
+        <div className="settings-actions">
+          {connected ? (
+            <LeaveDevice
+              signedIn
+              label="خروج از حساب"
+              onLeft={() => router.replace("/login")}
+            />
+          ) : (
+            <button type="button" className="btn btn-ghost btn-block" onClick={logOut}>
+              خروج از حساب
+            </button>
+          )}
         </div>
         {error ? (
           <p className="settings-notice error" role="alert">
@@ -175,6 +202,7 @@ export default function AccountPage() {
             danger
             onSubmit={async (values) => {
               await accountRequest("account/delete", values);
+              if (connected) disconnectAccount();
               router.replace("/settings");
               await refreshAccount();
             }}

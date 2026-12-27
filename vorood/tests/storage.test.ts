@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import { buildBackup, mergeBackup, parseBackup, profilesDiffer } from "@/lib/storage/backup";
+import { buildRequest } from "@/lib/sync/state";
 import type { DiaryEntry } from "@/lib/types";
 
 type Store = typeof import("@/lib/storage/local-store");
@@ -225,4 +226,144 @@ test("files that are not a usable backup are refused", () => {
     ok: false,
     reason: "newer_version",
   });
+});
+
+const connected = {
+  userId: "u1",
+  username: "ahmad",
+  epoch: "e1",
+  since: 5,
+  outbox: [],
+  profileChange: null,
+  unsendable: [],
+  profileUnsendable: false,
+};
+const SYNC = "vorood.sync.v1";
+
+test("on a connected device, only the user's own changes are queued for the account", async () => {
+  values.set(DIARY, JSON.stringify([meal("a"), meal("b"), meal("c")]));
+  values.set(SYNC, JSON.stringify(connected));
+  const tab = await openTab();
+  tab.updateLocalData(({ diary }) => ({
+    diary: [meal("new"), { ...diary[0], calories: 5 }, diary[2]],
+  }));
+  const queue = () =>
+    JSON.parse(values.get(SYNC)!).outbox.map((item: { id: string; deleted?: true }) =>
+      item.deleted ? `-${item.id}` : item.id,
+    );
+  assert.deepEqual(queue(), ["new", "a", "-b"]);
+  tab.updateLocalData(() => ({ diary: [meal("from-server")] }), { source: "sync" });
+  assert.deepEqual(queue(), ["new", "a", "-b"]);
+});
+
+test("without an account nothing about sync is stored", async () => {
+  const tab = await openTab();
+  tab.updateLocalData(() => ({ diary: [meal("a")] }));
+  assert.equal(values.has(SYNC), false);
+});
+
+test("an answer from the account that does not fit leaves this device as it was", async () => {
+  values.set(DIARY, JSON.stringify([meal("a")]));
+  values.set(SYNC, JSON.stringify(connected));
+  const tab = await openTab();
+  const before = new Map(values);
+  // Room for the longer diary, but not for the sync state written after it.
+  const longer = [meal("a", { name: "x".repeat(200) })];
+  quota = JSON.stringify(longer).length + values.get(SYNC)!.length;
+  const saved = tab.updateLocalData(
+    () => ({ diary: longer, sync: { ...connected, since: 6, unsendable: ["some-meal"] } }),
+    { source: "sync", discardIfNotSaved: true },
+  );
+  assert.equal(saved, false);
+  assert.deepEqual(values, before);
+  assert.equal(tab.getLocalSnapshot().sync?.since, 5);
+});
+
+/** Room for a longer queue, but not for a longer diary. */
+const fillBrowser = () => {
+  quota = [...values.values()].join("").length + 300;
+};
+const editMeal = (tab: Store, extra: Partial<DiaryEntry>) =>
+  tab.updateLocalData(({ diary }) => ({
+    diary: diary.map((entry) => (entry.id === "a" ? { ...entry, ...extra } : entry)),
+  }));
+/** What a reopened app would send to the account. */
+async function sentAfterReload() {
+  const { sync, ...data } = (await openTab()).getLocalSnapshot();
+  const { changes, profile } = buildRequest(data, sync!).request;
+  const meals = changes.map((item) => ("entry" in item ? item.entry : null));
+  return { changes, meals, profile };
+}
+
+test("an edit that does not fit is not sent in its old version after a reload", async () => {
+  values.set(DIARY, JSON.stringify([meal("a"), meal("b")]));
+  values.set(SYNC, JSON.stringify(connected));
+  const tab = await openTab();
+  fillBrowser();
+  const before = new Map(values);
+  assert.equal(editMeal(tab, { name: "x".repeat(400) }), false);
+  assert.deepEqual(values, before);
+  assert.deepEqual((await sentAfterReload()).changes, []);
+
+  // The open app still has the edit, and saves and queues it once there is room.
+  assert.equal(tab.getLocalSnapshot().diary[0].name.length, 400);
+  assert.deepEqual(tab.getLocalSnapshot().sync?.outbox.map((item) => item.id), ["a"]);
+  quota = Infinity;
+  tab.updateLocalData(({ chat }) => ({ chat: [...chat] }));
+  assert.deepEqual((await sentAfterReload()).meals.map((entry) => entry?.name.length), [400]);
+});
+
+test("an older unsent edit cannot replace a newer one that was sent from memory", async () => {
+  values.set(DIARY, JSON.stringify([meal("a"), meal("b")]));
+  values.set(SYNC, JSON.stringify(connected));
+  const tab = await openTab();
+  editMeal(tab, { calories: 200 });
+  fillBrowser();
+  assert.equal(editMeal(tab, { name: "x".repeat(400) }), false);
+  const { changes, meals } = await sentAfterReload();
+  assert.deepEqual(meals.map((entry) => entry?.calories), [200]);
+  assert.equal(changes[0].change, tab.getLocalSnapshot().sync?.outbox[0].change);
+});
+
+test("an edit that was stored stays queued when only the chat does not fit", async () => {
+  values.set(DIARY, JSON.stringify([meal("a")]));
+  values.set(SYNC, JSON.stringify(connected));
+  const tab = await openTab();
+  fillBrowser();
+  assert.equal(editMeal(tab, { name: "x".repeat(400) }), false);
+  quota += 400;
+  const message = { id: "m", role: "user" as const, content: "y".repeat(900), createdAt: "2026-12-20" };
+  assert.equal(tab.updateLocalData(() => ({ chat: [message] })), false);
+  assert.deepEqual((await sentAfterReload()).meals.map((entry) => entry?.name.length), [400]);
+});
+
+test("a profile that does not fit is not queued, and an older unsent one still is", async () => {
+  const profile = JSON.parse(oldBuild[PROFILE]);
+  const rename = (tab: Store, name: string) =>
+    tab.updateLocalData((current) => ({ profile: { ...current.profile!, name } }));
+  values.set(PROFILE, JSON.stringify(profile));
+  values.set(SYNC, JSON.stringify(connected));
+  const tab = await openTab();
+  fillBrowser();
+  assert.equal(rename(tab, "x".repeat(400)), false);
+  assert.equal((await sentAfterReload()).profile, undefined);
+
+  quota = Infinity;
+  rename(tab, "older");
+  fillBrowser();
+  assert.equal(rename(tab, "x".repeat(400)), false);
+  const sent = (await sentAfterReload()).profile;
+  assert.equal(sent?.profile.name, "older");
+  assert.equal(sent?.change, tab.getLocalSnapshot().sync?.profileChange?.change);
+});
+
+test("leaving removes everything personal from the browser", async () => {
+  for (const [key, value] of Object.entries(oldBuild)) values.set(key, value);
+  values.set(SYNC, JSON.stringify(connected));
+  values.set("vorood.damaged.vorood.diary.v1.1", "[");
+  const tab = await openTab();
+  tab.keepCopyBeforeAccount("{}");
+  tab.eraseLocalData();
+  assert.deepEqual([...values.keys()], []);
+  assert.equal(tab.getLocalSnapshot().profile, null);
 });

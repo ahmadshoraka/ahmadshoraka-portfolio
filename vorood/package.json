@@ -14,7 +14,7 @@
     "account:recovery-code": "node --env-file-if-exists=.env.local scripts/db/recovery-code.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test:unit": "node --import tsx --test \"tests/**/*.test.ts\"",
-    "test:e2e": "node scripts/e2e-smoke.mjs && node scripts/e2e-local-data.mjs && node scripts/e2e-auth-switch.mjs && node scripts/e2e-accounts.mjs"
+    "test:e2e": "node scripts/e2e-smoke.mjs && node scripts/e2e-local-data.mjs && node scripts/e2e-auth-switch.mjs && node scripts/e2e-accounts.mjs && node scripts/e2e-sync.mjs"
   },
   "dependencies": {
     "idb": "^8.0.4",

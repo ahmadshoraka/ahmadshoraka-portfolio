@@ -81,7 +81,7 @@ try {
   const code = (await phone.locator(".recovery-code").innerText()).trim();
   assert.match(code, /^\w{5}(-\w{5}){3}$/);
   await noSidewaysScroll(phone);
-  assert.ok(await phone.getByRole("button", { name: "برو به امروز" }).isDisabled());
+  assert.ok(await phone.getByRole("button", { name: "ادامه" }).isDisabled());
   const [codeFile] = await Promise.all([
     phone.waitForEvent("download"),
     phone.getByRole("button", { name: "دانلود فایل" }).click(),
@@ -89,7 +89,7 @@ try {
   assert.equal(codeFile.suggestedFilename(), "vorood-recovery-ahmad.txt");
   assert.ok(fs.readFileSync(await codeFile.path(), "utf8").includes(code));
   await phone.getByRole("checkbox").check();
-  await phone.getByRole("button", { name: "برو به امروز" }).click();
+  await phone.getByRole("button", { name: "ادامه" }).click();
   await phone.waitForURL("**/onboarding");
   assert.equal(await username(phone), "ahmad");
   const cookies = await phone.context().cookies();
@@ -122,6 +122,7 @@ try {
   await laptop.getByRole("heading", { name: "رمزت عوض شد" }).waitFor();
   assert.notEqual((await laptop.locator(".recovery-code").innerText()).trim(), code);
   await laptop.getByRole("checkbox").check();
+  await laptop.getByRole("button", { name: "ادامه" }).click();
   await laptop.getByRole("button", { name: "برو به امروز" }).click();
   await laptop.waitForURL("**/today");
   assert.equal(await username(phone), undefined, "recovery signs out the first device");
@@ -140,6 +141,7 @@ try {
   await laptop.getByRole("status").filter({ hasText: "رمزت عوض شد" }).waitFor();
   await noSidewaysScroll(laptop);
   await submit(laptop, "خروج از حساب");
+  await submit(laptop, "خارج شو و پاک کن");
   await laptop.waitForURL("**/login");
   assert.equal(await username(laptop), undefined);
   await field(laptop, "نام کاربری").fill("ahmad");
@@ -147,14 +149,16 @@ try {
   await submit(laptop, "وارد شو");
   await laptop.waitForURL("**/today");
 
-  // Delete the account; the diary on this device stays.
+  // Delete the account; the diary that came back from it stays on this device.
   await laptop.goto(`${BASE}/account`, { waitUntil: "networkidle" });
   await laptop.getByRole("button", { name: "حذف حساب" }).click();
   await field(laptop, "رمز فعلی").fill(PASSWORD);
   await submit(laptop, "حسابم را برای همیشه حذف کن");
   await laptop.waitForURL("**/settings");
   await laptop.getByRole("link", { name: "ورود به حساب" }).waitFor();
-  assert.deepEqual(await laptop.evaluate(() => ({ ...localStorage })), oldBuild);
+  const left = await laptop.evaluate(() => ({ ...localStorage }));
+  assert.deepEqual(Object.keys(left).sort(), ["vorood.diary.v1", "vorood.profile.v1"]);
+  for (const key of Object.keys(left)) assert.deepEqual(JSON.parse(left[key]), JSON.parse(oldBuild[key]));
   await laptop.goto(`${BASE}/login`, { waitUntil: "networkidle" });
   await field(laptop, "نام کاربری").fill("ahmad");
   await field(laptop, "رمز").fill(PASSWORD);

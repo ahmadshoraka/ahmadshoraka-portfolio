@@ -20,8 +20,8 @@ export default function SignupPage() {
         <RecoveryCodePanel
           username={created.username}
           code={created.code}
-          doneLabel="برو به امروز"
-          onDone={() => router.push("/today")}
+          doneLabel="ادامه"
+          onDone={() => router.push("/connect")}
         />
       </AccountScreen>
     );
