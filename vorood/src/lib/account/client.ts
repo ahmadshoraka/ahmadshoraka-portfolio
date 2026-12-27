@@ -1,3 +1,5 @@
+import { rememberContact } from "../offline/client";
+
 export type AccountUser = { id: string; username: string };
 
 export type AccountState = {
@@ -7,17 +9,23 @@ export type AccountState = {
   user: AccountUser | null;
   /** Set when the app has moved and this is the old address. */
   newAddress: string | null;
+  /** False after the last question got no answer. The rest is then what was known before. */
+  reachable: boolean;
 };
+
+const RETRY_MS = 30_000;
 
 export const LOADING_ACCOUNT: AccountState = {
   status: "loading",
   signupOpen: false,
   user: null,
   newAddress: null,
+  reachable: true,
 };
 
 let state = LOADING_ACCOUNT;
 let started = false;
+let retry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 function setState(next: AccountState) {
@@ -25,17 +33,25 @@ function setState(next: AccountState) {
   listeners.forEach((listener) => listener());
 }
 
+function setUnreachable() {
+  const status = state.status === "loading" ? "off" : state.status;
+  setState({ ...state, status, reachable: false });
+  retry = setTimeout(refreshAccount, RETRY_MS);
+}
+
 export async function refreshAccount(): Promise<void> {
+  clearTimeout(retry);
   try {
     const response = await fetch("/api/auth/session", { cache: "no-store" });
     if (response.status === 503) {
-      setState({ status: "unreachable", signupOpen: false, user: null, newAddress: null });
+      setState({ ...LOADING_ACCOUNT, status: "unreachable" });
       return;
     }
     const body = await response.json();
+    void rememberContact();
     if (!response.ok || !body.enabled) {
       const newAddress = typeof body.newAddress === "string" ? body.newAddress : null;
-      setState({ status: "off", signupOpen: false, user: null, newAddress });
+      setState({ ...LOADING_ACCOUNT, status: "off", newAddress });
       return;
     }
     setState({
@@ -43,9 +59,10 @@ export async function refreshAccount(): Promise<void> {
       signupOpen: body.signupOpen,
       user: body.user,
       newAddress: null,
+      reachable: true,
     });
   } catch {
-    setState({ status: "off", signupOpen: false, user: null, newAddress: null });
+    setUnreachable();
   }
 }
 
@@ -58,6 +75,8 @@ export function subscribeAccount(listener: () => void): () => void {
   if (!started) {
     started = true;
     void refreshAccount();
+    window.addEventListener("online", refreshAccount);
+    window.addEventListener("offline", refreshAccount);
   }
   return () => {
     listeners.delete(listener);

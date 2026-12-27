@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccountNotice } from "@/components/account/account-notice";
 import { MoveNotice } from "@/components/move-notice";
+import { OfflineNotice } from "@/components/offline-notice";
 import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 
@@ -126,6 +127,7 @@ export function AppShell({
       ) : null}
       <MoveNotice />
       <AccountNotice />
+      <OfflineNotice />
       <main className={mainClass}>{children}</main>
       <nav className="bottom-nav" aria-label="ناوبری اصلی">
         {NAV.map((item) => {

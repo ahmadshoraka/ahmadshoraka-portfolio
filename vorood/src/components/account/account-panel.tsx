@@ -8,7 +8,7 @@ import { useSync } from "./use-sync";
 
 /** Renders nothing while accounts are off. */
 export function AccountPanel() {
-  const { status, signupOpen, user } = useAccount();
+  const { status, signupOpen, user, reachable } = useAccount();
   const { owner } = useSync();
   if (status === "signed-in" && user) {
     return (
@@ -23,6 +23,16 @@ export function AccountPanel() {
             مدیریت حساب
           </Link>
         </div>
+      </section>
+    );
+  }
+  if (!reachable && owner) {
+    return (
+      <section className="panel">
+        <h2>
+          حساب <bdi>{owner.username}</bdi>
+        </h2>
+        <SyncStatusText />
       </section>
     );
   }

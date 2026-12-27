@@ -1,9 +1,11 @@
 import { spawn } from "node:child_process";
+import path from "node:path";
 
 const SETTINGS = [
   "VOROOD_AUTH",
   "APP_ORIGIN",
   "OLD_ORIGINS",
+  "VOROOD_OFFLINE",
   "DATABASE_URL",
   "VOROOD_INVITE_CODE",
 ];
@@ -12,8 +14,9 @@ const SETTINGS = [
  * Starts the production build with exactly these account settings.
  * @param {number} port
  * @param {Record<string, string>} settings
+ * @param {string} [folder] another built copy of the app
  */
-export async function startServer(port, settings) {
+export async function startServer(port, settings, folder = process.cwd()) {
   const occupied = await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false);
   if (occupied) throw new Error(`Port ${port} is in use, probably by an earlier test run.`);
   const env = { ...process.env, ...settings };
@@ -21,8 +24,8 @@ export async function startServer(port, settings) {
   for (const key of SETTINGS) if (!(key in settings)) env[key] = "";
   const server = spawn(
     process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
-    { env, stdio: "ignore" },
+    [path.resolve("node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(port)],
+    { env, cwd: folder, stdio: "ignore" },
   );
   const stop = async () => {
     if (server.exitCode !== null) return;

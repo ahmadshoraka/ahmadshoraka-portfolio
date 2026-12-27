@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { computeDailyTargets, shiftDateKey, todayKey } from "@/lib/calories";
+import { startOffline } from "@/lib/offline/client";
 import {
   getLocalSnapshot,
   SERVER_SNAPSHOT,
@@ -79,6 +80,7 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => startSync(), []);
+  useEffect(() => startOffline(), []);
 
   const dateKey = todayKey();
   const yesterdayKey = shiftDateKey(dateKey, -1);

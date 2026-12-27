@@ -189,6 +189,16 @@ textarea {
   line-height: 1.7;
 }
 
+.quiet-notice {
+  flex-shrink: 0;
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--leaf-soft);
+  font-size: 0.85rem;
+  line-height: 1.7;
+}
+
 .move-notice .settings-actions {
   margin-top: 0.6rem;
 }
