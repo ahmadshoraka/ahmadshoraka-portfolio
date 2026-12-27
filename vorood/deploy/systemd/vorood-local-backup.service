@@ -1,0 +1,10 @@
+[Unit]
+Description=Local dump of the Vorood database
+After=postgresql.service
+
+[Service]
+Type=oneshot
+# Shares the deploy lock, so a dump never runs next to a build.
+ExecStart=/usr/bin/flock -w 1800 /run/vorood-autodeploy.lock /usr/local/sbin/vorood-local-backup daily
+Nice=10
+TimeoutStartSec=45min

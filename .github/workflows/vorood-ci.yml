@@ -44,7 +44,7 @@ jobs:
           cache-dependency-path: vorood/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: shellcheck deploy/vorood-autodeploy
+      - run: shellcheck deploy/vorood-autodeploy deploy/vorood-local-backup
       - run: npm run typecheck
       - run: npm run test:unit
         env:

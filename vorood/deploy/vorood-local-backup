@@ -1,0 +1,37 @@
+#!/bin/bash
+# Dumps the Vorood database to this server, readable only by root. Not encrypted and
+# not copied anywhere: it helps against mistakes, not against losing the server.
+# Installed by hand as /usr/local/sbin/vorood-local-backup.
+# The caller holds the deploy lock, so a dump never runs next to a build.
+set -euo pipefail
+umask 077
+
+# The VOROOD_ variables are only for tests.
+DIR=${VOROOD_DEPLOY_ROOT:-}/var/backups/vorood-local
+DATABASE=${VOROOD_BACKUP_DATABASE:-vorood}
+KIND=${1:-daily}
+case "$KIND" in
+  daily) keep=7 ;;
+  before-deploy) keep=3 ;;
+  *)
+    echo "use: vorood-local-backup daily | before-deploy" >&2
+    exit 1
+    ;;
+esac
+
+mkdir -p "$DIR"
+file="$DIR/vorood-$KIND-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+trap 'rm -f "$file.partial"' EXIT
+
+cd /
+runuser -u postgres -- pg_dump --format=custom --no-owner --no-privileges "$DATABASE" >"$file.partial"
+# Reads the whole file, so a dump that was cut short never counts as a backup.
+pg_restore --file=/dev/null "$file.partial"
+sync "$file.partial"
+mv "$file.partial" "$file"
+echo "backup written: $file ($(stat -c %s "$file") bytes)"
+
+# Only after a new backup exists, so a run of failures never empties the folder. The
+# privacy page promises that deleted data is gone from backups after 30 days.
+find "$DIR" -name 'vorood-*.dump' -mtime +28 -delete
+find "$DIR" -name "vorood-$KIND-*.dump" | sort -r | tail -n "+$((keep + 1))" | xargs -r rm -f --
