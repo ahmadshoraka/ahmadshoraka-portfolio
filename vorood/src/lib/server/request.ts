@@ -34,6 +34,7 @@ export async function readJson<T>(
 /**
  * The address the reverse proxy saw. It appends that address to the end of
  * X-Forwarded-For; everything before it was sent by the client and can be fake.
+ * Requests without the header all count as one address.
  */
 export function clientAddress(request: Request): string {
   const last = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim().toLowerCase();

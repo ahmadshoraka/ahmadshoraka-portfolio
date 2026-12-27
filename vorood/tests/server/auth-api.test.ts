@@ -145,6 +145,55 @@ describe("accounts on localhost", { skip: skipWithoutDatabase }, () => {
     assert.equal((await attacker.signUp("friend")).status, 429);
   });
 
+  test("wrong invite codes are limited in total, whatever address they claim", async () => {
+    const guess = (address: string, inviteCode: string) =>
+      app.browser(address).call("signup", { username: "ahmad", password: PASSWORD, inviteCode });
+    for (let i = 0; i < 100; i++) {
+      assert.equal((await guess(`10.2.0.${i}`, `guess${i}`)).status, 403);
+    }
+    assert.equal((await guess("10.2.1.1", "guess")).status, 429);
+    assert.equal((await guess("10.2.1.2", INVITE)).status, 429);
+    await app.query("UPDATE auth_attempts SET attempted_at = attempted_at - interval '61 minutes'");
+    assert.equal((await guess("10.2.1.2", INVITE)).status, 201);
+  });
+
+  test("wrong logins are limited in total, whatever name and address they use", async () => {
+    const phone = app.browser();
+    await phone.signUp("ahmad");
+    for (let i = 0; i < 3; i++) assert.equal((await phone.logIn("ahmad")).status, 200);
+    const total = async () =>
+      (await app.query("SELECT 1 FROM auth_attempts WHERE bucket LIKE 'login-total:%'")).length;
+    assert.equal(await total(), 0, "correct logins must not count");
+
+    assert.equal((await app.browser("10.3.0.1").logIn("name1", "wrong-password-here")).status, 401);
+    // Hashing 200 passwords would take too long, so most of the tries are written directly.
+    await app.query(
+      `INSERT INTO auth_attempts (bucket)
+       SELECT bucket FROM auth_attempts, generate_series(1, 198) WHERE bucket LIKE 'login-total:%'`,
+    );
+    assert.equal((await app.browser("10.3.0.2").logIn("name2", "wrong-password-here")).status, 401);
+    assert.equal(await total(), 200);
+    assert.equal((await app.browser("10.3.0.3").logIn("name3", "wrong-password-here")).status, 429);
+    assert.equal((await app.browser("10.3.0.4").logIn("ahmad")).status, 429);
+    assert.equal((await phone.user())?.username, "ahmad", "open sessions must keep working");
+
+    await app.query("UPDATE auth_attempts SET attempted_at = attempted_at - interval '16 minutes'");
+    assert.equal((await app.browser("10.3.0.4").logIn("ahmad")).status, 200);
+  });
+
+  test("requests without an address share one limit", async () => {
+    for (let i = 0; i < 30; i++) {
+      const answer = await app.browser(null).call("signup", {
+        username: "x",
+        password: "x",
+        inviteCode: `guess${i}`,
+      });
+      assert.equal(answer.status, 403);
+    }
+    assert.equal((await app.browser(null).signUp("ahmad")).status, 429);
+    assert.equal((await app.browser("10.0.0.2").signUp("ahmad")).status, 201);
+  });
+
   test("correct logins never use up the limit", async () => {
     const phone = app.browser();
     await phone.signUp("ahmad");

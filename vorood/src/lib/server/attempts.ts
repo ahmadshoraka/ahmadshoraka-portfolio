@@ -6,7 +6,14 @@ type Limit = { name: string; max: number; minutes: number; key: string };
 
 const MINUTE_MS = 60_000;
 
+// The "-total" limits have no address in them, so they still hold if a proxy
+// mistake lets a client choose its own address. They are far above what a group
+// of friends needs, because reaching one blocks everybody until it runs out.
 export const limits = {
+  wrongLogin: (username: string, address: string): Limit[] => [
+    ...limits.wrongPassword(username, address),
+    { name: "login-total", max: 200, minutes: 15, key: "" },
+  ],
   wrongPassword: (username: string, address: string): Limit[] => [
     { name: "login-user-ip", max: 5, minutes: 15, key: `${username} ${address}` },
     { name: "login-user", max: 20, minutes: 60, key: username },
@@ -20,6 +27,7 @@ export const limits = {
   ],
   wrongInvite: (address: string): Limit[] => [
     { name: "ip", max: 30, minutes: 15, key: address },
+    { name: "invite-total", max: 100, minutes: 60, key: "" },
   ],
   newAccount: (address: string): Limit[] => [
     { name: "signup-ip", max: 20, minutes: 60, key: address },
