@@ -16,6 +16,8 @@ export function parseUsername(typed: string): string | null {
   return /^[a-z][a-z0-9_]{2,19}$/.test(username) ? username : null;
 }
 
+// Entries of 10+ characters from the 100,000 most used passwords in SecLists (MIT):
+// Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt
 const common = new Set<string>(commonPasswords);
 const SEQUENCES = [
   "01234567890123456789",
