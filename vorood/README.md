@@ -15,6 +15,18 @@ npm run dev
 
 باز کن: [http://127.0.0.1:3000](http://127.0.0.1:3000)
 
+## اجرای production
+
+```bash
+cd vorood
+npm run build
+npm start
+```
+
+سرور روی `0.0.0.0` گوش می‌دهد و پورت را از `PORT` می‌خواند (پیش‌فرض `3000`).
+سلامت: `GET /api/health`
+مسیرهای `/api/ai/*` برای استقرار عمومی rate limit دارند.
+
 ## MVP فعلی
 
 1. آنبوردینگ + محاسبه کالری هدف (Mifflin-St Jeor)

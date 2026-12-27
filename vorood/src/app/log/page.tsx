@@ -173,6 +173,10 @@ function LogPageInner() {
         }),
       });
       const data = await res.json();
+      if (res.status === 429) {
+        setError("درخواست‌ها زیاد شد. یک دقیقه صبر کن و دوباره تلاش کن.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "failed");
       setAiSummary(data.summary ?? "");
       setAiItems(data.suggestions ?? []);
@@ -207,6 +211,10 @@ function LogPageInner() {
         }),
       });
       const data = await res.json();
+      if (res.status === 429) {
+        setError("درخواست‌ها زیاد شد. یک دقیقه صبر کن و دوباره تلاش کن.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "failed");
       setIngredientLines(
         (data.lines ?? []).map(

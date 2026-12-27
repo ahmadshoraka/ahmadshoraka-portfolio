@@ -6,7 +6,7 @@
     "dev": "next dev --turbopack",
     "prebuild": "npm run test:foods",
     "build": "next build",
-    "start": "next start",
+    "start": "next start --hostname 0.0.0.0",
     "lint": "next lint",
     "foods:build": "node scripts/foods/build.mjs",
     "test:foods": "node scripts/foods/build.mjs --check",

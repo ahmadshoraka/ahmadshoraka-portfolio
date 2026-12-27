@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { estimateFromIngredientsText } from "@/lib/foods/estimate-ingredients";
+import { clientKey, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,9 @@ const bodySchema = z.object({
  * changing the client contract.
  */
 export async function POST(req: Request) {
+  const limited = rateLimit(clientKey(req, "ai-ingredients"), 30);
+  if (!limited.ok) return rateLimitResponse(limited.retryAfter);
+
   try {
     const json = await req.json();
     const parsed = bodySchema.safeParse(json);
