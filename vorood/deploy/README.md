@@ -4,10 +4,10 @@
 
 | فایل | جای نصب |
 | --- | --- |
-| `vorood-autodeploy` | `/usr/local/sbin/vorood-autodeploy` (0755) |
+| `vorood-autodeploy` و `vorood-local-backup` | `/usr/local/sbin/` (0755) |
 | `systemd/*` | `/etc/systemd/system/` |
 | `nginx/vorood-proxy.conf` | `/etc/nginx/snippets/vorood-proxy.conf` |
-| `nginx/vorood-http.conf` یا `nginx/vorood-https.conf` | `/etc/nginx/sites-available/vorood` |
+| `nginx/vorood-http.conf`، `nginx/vorood-ip-https.conf` یا `nginx/vorood-https.conf` | `/etc/nginx/sites-available/vorood` |
 | `postgres/vorood.conf` | `/etc/postgresql/<version>/main/conf.d/vorood.conf` |
 | `vorood.env.example` | `/etc/vorood/vorood.env` (0640، `root:vorood`) |
 
@@ -53,6 +53,32 @@ install -d -m 0700 -o vorood -g vorood /var/backups/vorood
 
 ## ۳. بکاپ
 
+### ساده، فقط روی همین سرور (الان این نصب است)
+
+```bash
+install -m 0755 vorood-local-backup /usr/local/sbin/
+install -m 0644 systemd/vorood-local-backup.* /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now vorood-local-backup.timer
+```
+
+هر شب ساعت ۳:۳۰ تهران و پیش از هر migration یک dump در `/var/backups/vorood-local` می‌نویسد که فقط root می‌خواند. ۷ نسخه روزانه و ۳ نسخه پیش از migration می‌ماند. رمز ندارد و جای دیگری کپی نمی‌شود، پس **اگر سرور از دست برود داده‌ها هم از دست می‌رود.**
+
+آزمون بازگردانی در یک دیتابیس موقت:
+
+```bash
+cd / && f=$(ls -t /var/backups/vorood-local/*.dump | head -1)
+runuser -u postgres -- createdb -O vorood vorood_restore_test
+runuser -u postgres -- pg_restore --exit-on-error --no-owner --role=vorood -d vorood_restore_test < "$f"
+runuser -u postgres -- psql -d vorood_restore_test -c 'SELECT count(*) FROM users'
+runuser -u postgres -- dropdb vorood_restore_test
+```
+
+برای بازگردانی واقعی، برنامه و تایمر استقرار را متوقف کنید، دیتابیس `vorood` را به نام دیگری ببرید و همین کار را با یک دیتابیس خالی به نام `vorood` بکنید. پیش از روشن‌کردن برنامه `UPDATE users SET data_epoch = gen_random_uuid()` را اجرا کنید تا دستگاه‌ها داده جاافتاده را دوباره بفرستند.
+
+### رمزشده، با کپی بیرون از سرور
+
+وقتی `/etc/vorood/backup-key.asc` باشد، بکاپِ پیش از migration هم رمزشده گرفته می‌شود. بعد از راه‌افتادن این روش، تایمر ساده را خاموش کنید.
+
 کلید را روی کامپیوتر خودتان بسازید. کلید خصوصی هیچ‌وقت روی سرور نرود و دو نسخه از آن نگه دارید؛ بدون آن هیچ بکاپی باز نمی‌شود.
 
 ```bash
@@ -78,7 +104,28 @@ TEST_DATABASE_URL=postgres://… node scripts/db/restore-backup.mjs vorood-daily
 
 این دستور در دیتابیس موقت بازمی‌گرداند، تعداد ردیف‌ها را مقایسه و دیتابیس موقت را پاک می‌کند. بازگردانی واقعی به دیتابیس خالی با `DATABASE_URL=… node scripts/db/restore-backup.mjs فایل --for-real` است. از همان کامپیوتر با تونل SSH وصل شوید تا کلید به سرور نرود. حساب‌هایی که بعد از آن بکاپ حذف شده‌اند برمی‌گردند و باید دوباره حذف شوند.
 
-## ۴. دامنه و HTTPS
+## ۴. HTTPS
+
+### تا وقتی دامنه نیست: گواهی برای خود IP
+
+گواهی Let's Encrypt برای IP فقط با پروفایل `shortlived` داده می‌شود و ۶ روز اعتبار دارد. Certbot نسخه ۵.۴ یا تازه‌تر لازم است؛ نسخه apt اوبونتو قدیمی است.
+
+```bash
+snap install --classic certbot
+install -d /var/www/letsencrypt
+install -m 0644 nginx/vorood-proxy.conf /etc/nginx/snippets/
+# اول بخش acme-challenge را به بلوک پورت ۸۰ اضافه و nginx را reload کنید.
+/snap/bin/certbot certonly --webroot -w /var/www/letsencrypt --ip-address 188.212.98.190 \
+  --required-profile shortlived --cert-name vorood-ip
+printf '#!/bin/sh\nnginx -t && systemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+install -m 0644 nginx/vorood-ip-https.conf /etc/nginx/sites-available/vorood
+nginx -t && systemctl reload nginx
+```
+
+تایمر `snap.certbot.renew.timer` روزی دو بار تمدید را بررسی می‌کند. خطای تمدید خبر نمی‌دهد و بعد از چند روز HTTPS از کار می‌افتد: `certbot certificates`.
+
+### با دامنه
 
 `vorood.example` را در `nginx/vorood-https.conf` عوض کنید. گواهی باید پیش از نصب این فایل آماده باشد. بعد:
 
