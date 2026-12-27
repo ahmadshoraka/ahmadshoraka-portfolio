@@ -6,10 +6,8 @@ import { AccountScreen } from "@/components/account/account-screen";
 import { LeaveDevice } from "@/components/account/leave-device";
 import { useAccount } from "@/components/account/use-account";
 import { LoadingScreen } from "@/components/loading-screen";
-import { useVorood } from "@/components/vorood-provider";
 import { refreshAccount } from "@/lib/account/client";
-import { formatNumberFa, todayKey } from "@/lib/calories";
-import { downloadText } from "@/lib/download";
+import { formatNumberFa } from "@/lib/calories";
 import { joinAccount, type JoinChoices, type JoinStep } from "@/lib/sync/join";
 import type { UserProfile } from "@/lib/types";
 
@@ -21,7 +19,6 @@ function describe(profile: UserProfile): string {
 export default function ConnectPage() {
   const router = useRouter();
   const { status, user } = useAccount();
-  const { exportBackup } = useVorood();
   const userId = user?.id;
   const username = user?.username;
   const [step, setStep] = useState<JoinStep | null>(null);
@@ -129,18 +126,15 @@ export default function ConnectPage() {
     return (
       <AccountScreen
         title="حافظه مرورگر جا ندارد"
-        intro="قبل از وصل کردن، یک نسخه از اطلاعات این دستگاه نگه می‌داریم ولی جا نشد. آن را دانلود کن تا ادامه بدهیم."
+        intro="قبل از وصل کردن، یک نسخه از اطلاعات این دستگاه نگه می‌داریم ولی جا نشد. بدون آن هم وعده‌ای پاک نمی‌شود."
       >
         <section className="panel settings-actions">
           <button
             type="button"
             className="btn btn-primary btn-block"
-            onClick={() => {
-              downloadText(`vorood-backup-${todayKey()}.json`, exportBackup(), "application/json");
-              void join({ ...choices, copyDownloaded: true });
-            }}
+            onClick={() => void join({ ...choices, withoutCopy: true })}
           >
-            دانلود پشتیبان و ادامه
+            ادامه بدون نسخه
           </button>
           <button type="button" className="link-action" onClick={openToday}>
             فعلاً برو به امروز
@@ -158,7 +152,7 @@ export default function ConnectPage() {
         <p>{`${formatNumberFa(saved)} وعده این دستگاه در حسابت ذخیره شده است.`}</p>
         {step.unsendable > 0 ? (
           <p className="settings-notice">
-            {`${formatNumberFa(step.unsendable)} مورد ذخیره نشد و فقط روی همین دستگاه است. برای نگه‌داشتنش فایل پشتیبان بگیر.`}
+            {`${formatNumberFa(step.unsendable)} مورد ذخیره نشد و فقط روی همین دستگاه است. ویرایشش کن تا دوباره فرستاده شود.`}
           </p>
         ) : null}
         <div className="settings-actions">

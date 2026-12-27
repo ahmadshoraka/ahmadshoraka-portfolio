@@ -18,14 +18,36 @@ function parseOrigin(text: string): URL | null {
   return url?.origin === text.replace(/\/$/, "").toLowerCase() ? url : null;
 }
 
+/** The address in use. Next fills in the scheme itself when no proxy did. */
+export function requestOrigin(headers: Pick<Headers, "get">): string {
+  const scheme = headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  return `${scheme}://${headers.get("host")?.toLowerCase()}`;
+}
+
 /**
- * The app's new address, for someone who opened it at another one. Browsers keep
- * saved meals per address, so people have to be told; a redirect would hide them.
- * This does not depend on accounts being on.
+ * Where the app is now, and the addresses it has left: plain HTTP on the same host,
+ * and those in OLD_ORIGINS. Browsers keep saved meals per address, so an old address
+ * stays open and offers to move them; a redirect would hide them. This does not
+ * depend on accounts being on.
  */
-export function findNewAddress(host: string | null, env: Env = process.env): string | null {
+export function readAddresses(env: Env = process.env): { current: string; old: string[] } | null {
   const url = parseOrigin(env.APP_ORIGIN ?? "");
-  return url?.protocol === "https:" && host?.toLowerCase() !== url.host ? url.origin : null;
+  if (!url) return null;
+  const listed = (env.OLD_ORIGINS ?? "").split(/[\s,]+/).map((text) => parseOrigin(text)?.origin);
+  const old = new Set([url.protocol === "https:" ? `http://${url.host}` : undefined, ...listed]);
+  return {
+    current: url.origin,
+    old: [...old].filter((origin) => origin !== undefined && origin !== url.origin) as string[],
+  };
+}
+
+/** The app's new address, for someone who opened it at an old one. */
+export function findNewAddress(
+  headers: Pick<Headers, "get">,
+  env: Env = process.env,
+): string | null {
+  const addresses = readAddresses(env);
+  return addresses?.old.includes(requestOrigin(headers)) ? addresses.current : null;
 }
 
 /**

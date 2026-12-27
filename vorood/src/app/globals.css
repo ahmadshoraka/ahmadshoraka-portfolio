@@ -335,10 +335,6 @@ textarea {
   list-style: disc;
 }
 
-.hero-restore {
-  justify-content: center;
-}
-
 .page-main {
   display: flex;
   flex-direction: column;

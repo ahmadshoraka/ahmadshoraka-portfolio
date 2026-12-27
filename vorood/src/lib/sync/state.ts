@@ -57,7 +57,7 @@ export function queueLocalChanges(
   sync: SyncState,
   before: LocalData,
   after: LocalData,
-  fromBackup: boolean,
+  moved: boolean,
 ): SyncState {
   const outbox = new Map(sync.outbox.map((item) => [item.id, item]));
   const unsendable = new Set(sync.unsendable);
@@ -67,12 +67,10 @@ export function queueLocalChanges(
     const afterIds = new Set(after.diary.map((entry) => entry.id));
     for (const entry of after.diary) {
       if (known.has(entry)) continue;
-      const restoring =
-        (fromBackup && !beforeIds.has(entry.id)) || outbox.get(entry.id)?.mode === "restore";
       outbox.set(entry.id, {
         id: entry.id,
         change: newChange(),
-        ...(restoring ? { mode: "restore" as const } : {}),
+        ...(moved ? { mode: "join" as const } : {}),
       });
       unsendable.delete(entry.id);
     }
@@ -87,7 +85,9 @@ export function queueLocalChanges(
     ...sync,
     outbox: [...outbox.values()],
     unsendable: [...unsendable],
-    profileChange: profileChanged ? { change: newChange() } : sync.profileChange,
+    profileChange: profileChanged
+      ? { change: newChange(), ...(moved ? { mode: "join" as const } : {}) }
+      : sync.profileChange,
     profileUnsendable: profileChanged ? false : sync.profileUnsendable,
   };
 }

@@ -77,66 +77,10 @@ await page.locator(".meal-item").filter({ hasText: "وعده تب دوم" }).wai
 assert.equal((await readDiary(page)).length, oldDiary.length + 2);
 await second.close();
 
-// Backup on one device, restore on an empty one.
 await page.getByRole("link", { name: "تنظیمات" }).click();
 await page.waitForURL("**/settings");
-const [download] = await Promise.all([
-  page.waitForEvent("download"),
-  page.getByRole("button", { name: "دانلود فایل پشتیبان" }).click(),
-]);
-assert.equal(download.suggestedFilename(), `vorood-backup-${todayKey}.json`);
-const backupFile = path.join(outDir, "vorood-e2e-backup.json");
-await download.saveAs(backupFile);
-
-const { context: freshContext, page: fresh } = await openContext({});
-await fresh.goto(BASE, { waitUntil: "networkidle" });
-await shot(fresh, "vorood-landing-restore");
-await fresh.getByRole("link", { name: "فایل پشتیبان دارم" }).click();
-await fresh.waitForURL("**/settings");
-await fresh.locator('input[type="file"]').setInputFiles(backupFile);
-await fresh.getByRole("status").filter({ hasText: "وعده از فایل اضافه شد" }).waitFor();
-await shot(fresh, "vorood-settings-restored");
-const [source, restored] = [await readStorage(page), await readStorage(fresh)];
-for (const key of ["vorood.profile.v1", "vorood.chat.v1"]) {
-  assert.deepEqual(JSON.parse(restored[key]), JSON.parse(source[key]));
-}
-const byId = (entries) => new Map(entries.map((entry) => [entry.id, entry]));
-assert.deepEqual(byId(await readDiary(fresh)), byId(await readDiary(page)));
-await fresh.getByRole("link", { name: "برو به امروز" }).click();
-await fresh.locator(".meal-item").filter({ hasText: "وعده تب دوم" }).waitFor();
-await freshContext.close();
-
-// Different profiles: the user chooses, and restoring again adds nothing twice.
-const mealsBefore = await readDiary(page);
-const edited = JSON.parse(fs.readFileSync(backupFile, "utf8"));
-edited.profile.name = "سارا";
-edited.diary.push({ ...edited.diary[0], id: "ent_from_other_phone", name: "وعده گوشی دیگر" });
-const editedFile = path.join(outDir, "vorood-e2e-backup-edited.json");
-fs.writeFileSync(editedFile, JSON.stringify(edited));
-await page.locator('input[type="file"]').setInputFiles(editedFile);
-await page.getByRole("heading", { name: "کدام پروفایل بماند؟" }).waitFor();
-assert.deepEqual(await readDiary(page), mealsBefore);
-await shot(page, "vorood-settings-profile-choice");
-await page.getByRole("button", { name: /^این دستگاه/ }).click();
-await page.getByRole("status").waitFor();
-assert.equal((await readDiary(page)).length, mealsBefore.length + 1);
-assert.equal(JSON.parse((await readStorage(page))["vorood.profile.v1"]).name, "آزما");
-await page.locator('input[type="file"]').setInputFiles(editedFile);
-await page.getByRole("button", { name: /^فایل/ }).click();
-await page.getByRole("status").filter({ hasText: "از قبل روی این دستگاه بود" }).waitFor();
-assert.equal((await readDiary(page)).length, mealsBefore.length + 1);
-assert.equal(JSON.parse((await readStorage(page))["vorood.profile.v1"]).name, "سارا");
-
-// A wrong file is refused without touching anything.
-const beforeBadFile = await readStorage(page);
-await page.locator('input[type="file"]').setInputFiles({
-  name: "photo.json",
-  mimeType: "application/json",
-  buffer: Buffer.from("not a backup"),
-});
-await page.getByRole("alert").filter({ hasText: "پشتیبان ورود نیست" }).waitFor();
-assert.deepEqual(await readStorage(page), beforeBadFile);
-await shot(page, "vorood-settings-wrong-file");
+await page.getByRole("heading", { name: "اطلاعات این دستگاه" }).waitFor();
+await shot(page, "vorood-settings");
 await page.context().close();
 
 // A full browser warns and still shows the meal.
@@ -166,7 +110,7 @@ const { context: damagedContext, page: damaged } = await openContext(
   { colorScheme: "dark" },
 );
 await damaged.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
-await damaged.getByRole("heading", { name: "بخشی از اطلاعات خوانده نشد" }).waitFor();
+await damaged.getByText("بخشی از اطلاعات خوانده نشد").waitFor();
 await addManualMeal(damaged, "وعده تازه");
 const kept = Object.entries(await readStorage(damaged)).filter(([key]) =>
   key.startsWith("vorood.damaged."),

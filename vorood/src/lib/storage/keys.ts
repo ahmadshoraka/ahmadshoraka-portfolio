@@ -8,5 +8,8 @@ export const STORAGE_KEYS = {
 /** Unreadable values are copied here before anything can overwrite them. */
 export const DAMAGED_PREFIX = "vorood.damaged.";
 
-/** A backup of this device from just before it was connected to an account. */
+/** A copy of this device from just before it was connected to an account. */
 export const BEFORE_ACCOUNT_KEY = "vorood.before-account.v1";
+
+/** On an address the app has left: where this browser's data was confirmed to have arrived. */
+export const MOVED_KEY = "vorood.moved.v1";

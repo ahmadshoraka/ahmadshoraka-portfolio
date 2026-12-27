@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountsFor } from "@/lib/server/account-gate";
-import { findNewAddress, readAuthConfig } from "@/lib/server/auth-config";
+import { findNewAddress, readAddresses, readAuthConfig } from "@/lib/server/auth-config";
 
 const DATABASE_URL = "postgres://user@127.0.0.1/vorood";
 const on = (APP_ORIGIN: string) => readAuthConfig({ VOROOD_AUTH: "on", APP_ORIGIN, DATABASE_URL });
@@ -67,11 +67,37 @@ test("another address of the same server does not get accounts", () => {
   assert.equal(accountsFor(request({ host: "188.212.98.190" }), local), null);
 });
 
-test("only visitors of another address hear about the new one", () => {
-  const env = { APP_ORIGIN: "https://vorood.example" };
-  assert.equal(findNewAddress("188.212.98.190", env), "https://vorood.example");
-  assert.equal(findNewAddress("Vorood.example", env), null);
-  assert.equal(findNewAddress("188.212.98.190", {}), null);
-  assert.equal(findNewAddress("188.212.98.190", { APP_ORIGIN: "http://localhost:3000" }), null);
-  assert.equal(findNewAddress("188.212.98.190", { APP_ORIGIN: "https://vorood.example/app" }), null);
+test("HTTPS on a bare IP address works like a domain, and plain HTTP on it stays off", () => {
+  const live = on("https://188.212.98.190");
+  assert.ok(live.enabled);
+  assert.deepEqual([live.secure, live.cookieName], [true, "__Host-vorood_session"]);
+  const host = "188.212.98.190";
+  assert.ok(accountsFor(request({ host, "x-forwarded-proto": "https" }), live));
+  assert.equal(accountsFor(request({ host, "x-forwarded-proto": "http" }), live), null);
+});
+
+test("only visitors of an old address hear about the new one", () => {
+  const at = (origin: string) => {
+    const [scheme, host] = origin.split("://");
+    return new Headers({ host, "x-forwarded-proto": scheme });
+  };
+  const IP = "https://188.212.98.190";
+  assert.equal(findNewAddress(at("http://188.212.98.190"), { APP_ORIGIN: IP }), IP);
+  assert.equal(findNewAddress(at(IP), { APP_ORIGIN: IP }), null);
+  assert.equal(findNewAddress(at("http://other.example"), { APP_ORIGIN: IP }), null);
+
+  const moved = {
+    APP_ORIGIN: "https://vorood.example",
+    OLD_ORIGINS: "https://188.212.98.190, http://188.212.98.190/ nonsense https://vorood.example",
+  };
+  assert.deepEqual(readAddresses(moved), {
+    current: "https://vorood.example",
+    old: ["http://vorood.example", "https://188.212.98.190", "http://188.212.98.190"],
+  });
+  for (const old of ["http://188.212.98.190", IP]) {
+    assert.equal(findNewAddress(at(old), moved), "https://vorood.example");
+  }
+  for (const APP_ORIGIN of ["", "nonsense", "https://vorood.example/app"]) {
+    assert.equal(findNewAddress(at("http://188.212.98.190"), { APP_ORIGIN }), null);
+  }
 });

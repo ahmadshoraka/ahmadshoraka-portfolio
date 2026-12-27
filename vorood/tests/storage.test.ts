@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
-import { buildBackup, mergeBackup, parseBackup, profilesDiffer } from "@/lib/storage/backup";
+import { buildCopy, mergeCopy, parseCopy } from "@/lib/storage/copy";
 import { buildRequest } from "@/lib/sync/state";
 import type { DiaryEntry } from "@/lib/types";
 
@@ -175,57 +175,39 @@ test("a restore that does not fit changes nothing", async () => {
   assert.equal(tab.getLocalSnapshot().saveFailed, false);
 });
 
-test("a backup restores everything on an empty device", () => {
+test("a copy carries everything to an empty device", () => {
   const data = {
     profile: JSON.parse(oldBuild[PROFILE]),
-    diary: JSON.parse(oldBuild[DIARY]),
+    diary: JSON.parse(oldBuild[DIARY]) as DiaryEntry[],
     chat: JSON.parse(oldBuild[CHAT]),
   };
-  const parsed = parseBackup(buildBackup(data, {}));
-  assert.ok(parsed.ok);
-  const { addedMeals, ...restored } = mergeBackup(
-    { profile: null, diary: [], chat: [] },
-    parsed.content,
-    { replaceProfile: false },
-  );
-  assert.equal(addedMeals, data.diary.length);
-  assert.deepEqual(restored.profile, data.profile);
-  assert.deepEqual(
-    new Map(restored.diary.map((entry) => [entry.id, entry])),
-    new Map(data.diary.map((entry: DiaryEntry) => [entry.id, entry])),
-  );
-  assert.deepEqual(restored.chat, data.chat);
+  const merged = mergeCopy({ profile: null, diary: [], chat: [] }, parseCopy(buildCopy(data))!);
+  const byId = (entries: DiaryEntry[]) => new Map(entries.map((entry) => [entry.id, entry]));
+  assert.deepEqual(merged.profile, data.profile);
+  assert.deepEqual(byId(merged.diary), byId(data.diary));
+  assert.deepEqual(merged.chat, data.chat);
 });
 
-test("restoring joins by id, keeps local edits and is safe to repeat", () => {
+test("a copy only fills gaps and is safe to add twice", () => {
   const profile = JSON.parse(oldBuild[PROFILE]);
   const local = { profile, diary: [meal("a", { calories: 250 })], chat: [] };
-  const backup = {
+  const copy = {
     profile: { ...profile, weightKg: profile.weightKg + 3 },
     diary: [meal("a"), meal("b"), meal("b")],
     chat: [],
   };
-  assert.equal(profilesDiffer(local.profile, backup.profile), true);
-
-  const merged = mergeBackup(local, backup, { replaceProfile: false });
-  assert.equal(merged.addedMeals, 1);
+  const merged = mergeCopy(local, copy);
+  assert.deepEqual(merged.diary.map((entry) => entry.id).sort(), ["a", "b"]);
   assert.equal(merged.diary.find((entry) => entry.id === "a")?.calories, 250);
   assert.equal(merged.profile, profile);
-  assert.equal(mergeBackup(merged, backup, { replaceProfile: true }).addedMeals, 0);
-  assert.equal(
-    mergeBackup(local, backup, { replaceProfile: true }).profile?.weightKg,
-    profile.weightKg + 3,
-  );
+  assert.deepEqual(mergeCopy(merged, copy), merged);
 });
 
-test("files that are not a usable backup are refused", () => {
-  for (const text of ["", "null", "[]", "{}", '{"app":"vorood","version":1}', "سلام"]) {
-    assert.deepEqual(parseBackup(text), { ok: false, reason: "not_backup" });
+test("text that is not a usable copy is refused", () => {
+  const bad = ["", "null", "[]", "{}", '{"app":"vorood","version":1}', "سلام", undefined, {}];
+  for (const text of [...bad, '{"app":"vorood","version":2,"diary":[],"chat":[]}']) {
+    assert.equal(parseCopy(text), null);
   }
-  assert.deepEqual(parseBackup('{"app":"vorood","version":2,"diary":[],"chat":[]}'), {
-    ok: false,
-    reason: "newer_version",
-  });
 });
 
 const connected = {

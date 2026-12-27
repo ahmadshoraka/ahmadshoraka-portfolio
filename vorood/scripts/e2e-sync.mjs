@@ -110,15 +110,6 @@ try {
   await press(phone, "برو به امروز");
   await phone.waitForURL("**/today");
 
-  // The copy from before connecting can be downloaded and is a normal backup file.
-  await phone.goto(`${BASE}/account`, { waitUntil: "networkidle" });
-  const [copy] = await Promise.all([
-    phone.waitForEvent("download"),
-    press(phone, "دانلود نسخه پیش از وصل شدن این دستگاه"),
-  ]);
-  const copyContent = JSON.parse(fs.readFileSync(await copy.path(), "utf8"));
-  assert.deepEqual([copyContent.app, copyContent.diary], ["vorood", oldMeals]);
-
   // An empty second device opens with the same diary and profile, without onboarding.
   const laptop = await openDevice();
   await logIn(laptop, "ahmad");

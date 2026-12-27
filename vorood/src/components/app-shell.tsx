@@ -120,8 +120,8 @@ export function AppShell({
       </header>
       {saveFailed ? (
         <p className="save-warning" role="alert">
-          حافظه مرورگر پر است و تغییر آخر ذخیره نشد. قبل از بستن صفحه{" "}
-          <Link href="/settings">فایل پشتیبان بگیر</Link>.
+          حافظه مرورگر پر است و تغییر آخر ذخیره نشد. اگر صفحه را ببندی از دست
+          می‌رود.
         </p>
       ) : null}
       <MoveNotice />

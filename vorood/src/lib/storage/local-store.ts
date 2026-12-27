@@ -1,6 +1,6 @@
 import type { ChatMessage, DiaryEntry, UserProfile } from "../types";
 import { parseSync, queueForStored, queueLocalChanges, type SyncedData } from "../sync/state";
-import { BEFORE_ACCOUNT_KEY, DAMAGED_PREFIX, STORAGE_KEYS } from "./keys";
+import { BEFORE_ACCOUNT_KEY, DAMAGED_PREFIX, MOVED_KEY, STORAGE_KEYS } from "./keys";
 import { parseChat, parseDiary, parseProfile } from "./parse";
 
 export type LocalData = {
@@ -136,13 +136,20 @@ export function getLocalSnapshot(): LocalSnapshot {
   return snapshot;
 }
 
+/** What is stored now, even if another tab changed it a moment ago. */
+export function readLatestData(): SyncedData {
+  const shown = getLocalSnapshot();
+  return shown.saveFailed ? shown : readStorage();
+}
+
 export type UpdateOptions = {
   discardIfNotSaved?: boolean;
   /**
-   * `user` and `backup` changes are queued for the account this device is
-   * connected to. `sync` changes come from the account and are not sent back.
+   * `user` and `move` changes are queued for the account this device is connected
+   * to; what was moved here only fills gaps in it. `sync` changes come from the
+   * account and are not sent back.
    */
-  source?: "user" | "backup" | "sync";
+  source?: "user" | "move" | "sync";
 };
 
 /**
@@ -155,7 +162,7 @@ export function updateLocalData(
   { discardIfNotSaved = false, source = "user" }: UpdateOptions = {},
 ): boolean {
   const before = getLocalSnapshot();
-  const current: SyncedData = before.saveFailed ? before : readStorage();
+  const current = readLatestData();
   const patch = change(current);
   if (patch.chat) patch.chat = patch.chat.slice(-CHAT_LIMIT);
   const next: SyncedData = {
@@ -165,7 +172,7 @@ export function updateLocalData(
     sync: patch.sync === undefined ? current.sync : patch.sync,
   };
   if (source !== "sync" && current.sync && (patch.diary || patch.profile)) {
-    next.sync = patch.sync = queueLocalChanges(current.sync, current, next, source === "backup");
+    next.sync = patch.sync = queueLocalChanges(current.sync, current, next, source === "move");
   }
   // After a failed save, earlier changes are also missing from storage.
   const toWrite = before.saveFailed ? next : patch;
@@ -186,17 +193,13 @@ export function updateLocalData(
   return saved;
 }
 
-export function keepCopyBeforeAccount(backup: string): boolean {
+export function keepCopyBeforeAccount(copy: string): boolean {
   try {
-    window.localStorage.setItem(BEFORE_ACCOUNT_KEY, backup);
+    window.localStorage.setItem(BEFORE_ACCOUNT_KEY, copy);
     return true;
   } catch {
     return false;
   }
-}
-
-export function readCopyBeforeAccount(): string | null {
-  return readRaw(BEFORE_ACCOUNT_KEY);
 }
 
 /** The data stays on this device but no longer belongs to an account. */
@@ -207,7 +210,8 @@ export function disconnectAccount(): void {
 
 /** Removes everything personal from this browser. */
 export function eraseLocalData(): void {
-  for (const key of [...Object.values(STORAGE_KEYS), BEFORE_ACCOUNT_KEY, ...listDamagedKeys()]) {
+  const keys = [...Object.values(STORAGE_KEYS), BEFORE_ACCOUNT_KEY, MOVED_KEY];
+  for (const key of [...keys, ...listDamagedKeys()]) {
     window.localStorage.removeItem(key);
   }
   publish(readStorage(), false);

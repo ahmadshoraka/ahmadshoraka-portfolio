@@ -8,10 +8,10 @@ export const MAX_ID_LENGTH = 100;
 /**
  * How a change treats what the server already has. Without a mode it is a normal
  * edit: it replaces the server's version, but never brings back a deleted meal.
- * - `join`: from a device that just connected; only fills in what is missing.
- * - `restore`: from a backup file the user chose; also brings back deleted meals.
+ * `join` is for meals that were on a device before it connected, or were moved to it
+ * from another address: it only fills in what is missing.
  */
-export type ChangeMode = "join" | "restore";
+export type ChangeMode = "join";
 
 export type EntryChange = {
   /** Unique for every change, so a repeated send is recognised. */

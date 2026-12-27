@@ -9,16 +9,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import {
-  buildBackup,
-  mergeBackup,
-  profilesDiffer,
-  type BackupContent,
-} from "@/lib/storage/backup";
 import { computeDailyTargets, shiftDateKey, todayKey } from "@/lib/calories";
 import {
   getLocalSnapshot,
-  readDamagedCopies,
   SERVER_SNAPSHOT,
   subscribeLocalData,
   updateLocalData,
@@ -70,10 +63,6 @@ type VoroodContextValue = {
   copyYesterday: () => number;
   removeEntry: (id: string) => void;
   appendChat: (role: ChatMessage["role"], content: string) => void;
-  exportBackup: () => string;
-  hasDifferentProfile: (backup: BackupContent) => boolean;
-  /** Returns how many meals were added, or null when the browser had no room. */
-  importBackup: (backup: BackupContent, replaceProfile: boolean) => number | null;
 };
 
 const VoroodContext = createContext<VoroodContextValue | null>(null);
@@ -194,29 +183,6 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     updateLocalData((current) => ({ chat: [...current.chat, message] }));
   }, []);
 
-  const exportBackup = useCallback(
-    () => buildBackup(getLocalSnapshot(), readDamagedCopies()),
-    [],
-  );
-
-  const hasDifferentProfile = useCallback(
-    (backup: BackupContent) => profilesDiffer(getLocalSnapshot().profile, backup.profile),
-    [],
-  );
-
-  const importBackup = useCallback((backup: BackupContent, replaceProfile: boolean) => {
-    let added = 0;
-    const saved = updateLocalData(
-      (current) => {
-        const { addedMeals, ...merged } = mergeBackup(current, backup, { replaceProfile });
-        added = addedMeals;
-        return merged;
-      },
-      { discardIfNotSaved: true, source: "backup" },
-    );
-    return saved ? added : null;
-  }, []);
-
   const value: VoroodContextValue = {
     ready,
     saveFailed,
@@ -237,9 +203,6 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     copyYesterday,
     removeEntry,
     appendChat,
-    exportBackup,
-    hasDifferentProfile,
-    importBackup,
   };
 
   return <VoroodContext.Provider value={value}>{children}</VoroodContext.Provider>;

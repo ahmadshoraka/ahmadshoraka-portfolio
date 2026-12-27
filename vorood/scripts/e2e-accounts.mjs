@@ -169,7 +169,7 @@ try {
   const visitor = await openDevice();
   for (const [page, landmark] of [
     ["/", "شروع کن"],
-    ["/settings", "پشتیبان"],
+    ["/settings", "اطلاعات این دستگاه"],
   ]) {
     await visitor.goto(`http://localhost:${PORT + 1}${page}`, { waitUntil: "networkidle" });
     const text = await visitor.locator("body").innerText();
