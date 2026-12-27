@@ -1,3 +1,4 @@
+import { ApiError } from "./api-error";
 import { getAuthConfig, type AuthConfig } from "./auth-config";
 
 export type EnabledAuthConfig = Extract<AuthConfig, { enabled: true }>;
@@ -23,6 +24,16 @@ type Handler<Context> = (
   context: Context,
 ) => Promise<Response>;
 
+function toErrorResponse(request: Request, error: unknown): Response {
+  if (error instanceof ApiError) return error.toResponse();
+  // Messages can quote what the user typed, so only the kind and the code lines are logged.
+  const { code, name, stack } = error as Error & { code?: string };
+  const lines = stack?.split("\n").filter((line) => line.startsWith("    at ")) ?? [];
+  const path = new URL(request.url).pathname;
+  console.error([`${request.method} ${path} failed: ${code ?? name}`, ...lines].join("\n"));
+  return new ApiError(503, "unavailable").toResponse();
+}
+
 /** Every account and sync route goes through this check. */
 export function accountRoute<Context>(handler: Handler<Context>) {
   return async (request: Request, context: Context): Promise<Response> => {
@@ -31,7 +42,12 @@ export function accountRoute<Context>(handler: Handler<Context>) {
     if (!SAFE_METHODS.has(request.method) && request.headers.get("origin") !== config.origin) {
       return Response.json({ error: "wrong_origin" }, { status: 403 });
     }
-    const response = await handler(request, config, context);
+    let response: Response;
+    try {
+      response = await handler(request, config, context);
+    } catch (error) {
+      response = toErrorResponse(request, error);
+    }
     response.headers.set("Cache-Control", "no-store");
     return response;
   };

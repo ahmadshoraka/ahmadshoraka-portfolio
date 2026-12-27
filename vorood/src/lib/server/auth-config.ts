@@ -7,6 +7,8 @@ export type AuthConfig =
       secure: boolean;
       cookieName: string;
       databaseUrl: string;
+      /** Null closes sign-up; existing accounts still work. */
+      inviteCode: string | null;
     };
 
 type Env = Record<string, string | undefined>;
@@ -43,6 +45,7 @@ export function readAuthConfig(env: Env): AuthConfig {
     secure,
     cookieName: secure ? "__Host-vorood_session" : "vorood_session",
     databaseUrl: env.DATABASE_URL,
+    inviteCode: env.VOROOD_INVITE_CODE?.trim() || null,
   };
 }
 
