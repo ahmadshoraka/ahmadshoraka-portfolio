@@ -86,7 +86,14 @@ TEST_DATABASE_URL=postgres://… node scripts/db/restore-backup.mjs vorood-daily
 nginx -t && systemctl reload nginx
 ```
 
-سپس `APP_ORIGIN` را تنظیم و سرویس را restart کنید. نشانی IP عمداً redirect نمی‌شود: مرورگر وعده‌های ذخیره‌شده را به نشانی تازه نمی‌دهد، پس دوستان باید آنجا فایل پشتیبان بگیرند.
+سپس در `vorood.env` نشانی تازه را در `APP_ORIGIN` و همه نشانی‌های قبلی را در `OLD_ORIGINS` بگذارید و سرویس را restart کنید:
+
+```bash
+APP_ORIGIN=https://vorood.example
+OLD_ORIGINS=http://188.212.98.190 https://188.212.98.190
+```
+
+نشانی‌های قبلی عمداً redirect نمی‌شوند: مرورگر وعده‌های ذخیره‌شده را خودش به نشانی تازه نمی‌دهد. برنامه آنجا دکمه «انتقال به نشانی تازه» را نشان می‌دهد. گواهی IP را هم تمدید کنید تا `https://188.212.98.190` باز بماند. جزئیات در بخش «انتقال به نشانی تازه» [README برنامه](../README.md) است.
 
 ## پیش از روشن‌کردن حساب
 
