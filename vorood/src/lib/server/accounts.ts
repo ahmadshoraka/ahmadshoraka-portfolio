@@ -60,7 +60,7 @@ export async function logIn(
 ): Promise<SignedIn> {
   const username = parseUsername(input.username);
   const succeeded = await countAttempt(
-    limits.wrongPassword(username ?? input.username.trim().toLowerCase(), address),
+    limits.wrongLogin(username ?? input.username.trim().toLowerCase(), address),
   );
   const { rows } = await getPool().query<SessionUser & { password_hash: string }>(
     "SELECT id, username, password_hash FROM users WHERE username = $1",

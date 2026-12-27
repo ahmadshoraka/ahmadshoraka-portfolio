@@ -36,8 +36,8 @@ export async function startTestApp(origin: string) {
   };
   const url = new URL(origin);
 
-  /** One browser: keeps its cookie between calls. */
-  function browser(address = "10.0.0.1") {
+  /** One browser: keeps its cookie between calls. Null sends no address at all. */
+  function browser(address: string | null = "10.0.0.1") {
     let cookie = "";
     async function call(
       name: string,
@@ -52,7 +52,7 @@ export async function startTestApp(origin: string) {
         headers: {
           host: url.host,
           "x-forwarded-proto": url.protocol.slice(0, -1),
-          "x-forwarded-for": address,
+          ...(address === null ? {} : { "x-forwarded-for": address }),
           ...(method === "POST" ? { origin } : {}),
           ...(cookie ? { cookie } : {}),
           ...headers,
