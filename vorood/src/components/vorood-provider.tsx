@@ -4,24 +4,27 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
+import {
+  buildBackup,
+  mergeBackup,
+  profilesDiffer,
+  type BackupContent,
+} from "@/lib/storage/backup";
 import { computeDailyTargets, shiftDateKey, todayKey } from "@/lib/calories";
 import {
-  clearProfile,
-  loadDiary,
-  loadProfile,
-  saveDiary,
-  saveProfile,
-  type ChatMessage,
-  loadChat,
-  saveChat,
-} from "@/lib/storage/client-store";
+  getLocalSnapshot,
+  readDamagedCopies,
+  SERVER_SNAPSHOT,
+  subscribeLocalData,
+  updateLocalData,
+} from "@/lib/storage/local-store";
 import type {
   ActivityLevel,
+  ChatMessage,
   DiaryEntry,
   DiaryEntrySource,
   Sex,
@@ -42,7 +45,10 @@ type OnboardingInput = {
 
 type VoroodContextValue = {
   ready: boolean;
+  saveFailed: boolean;
+  hasDamagedData: boolean;
   profile: UserProfile | null;
+  diaryCount: number;
   entriesToday: DiaryEntry[];
   entriesYesterday: DiaryEntry[];
   eatenCalories: number;
@@ -61,11 +67,12 @@ type VoroodContextValue = {
   ) => void;
   copyYesterday: () => number;
   removeEntry: (id: string) => void;
-  resetAll: voidFn;
   appendChat: (role: ChatMessage["role"], content: string) => void;
+  exportBackup: () => string;
+  hasDifferentProfile: (backup: BackupContent) => boolean;
+  /** Returns how many meals were added, or null when the browser had no room. */
+  importBackup: (backup: BackupContent, replaceProfile: boolean) => number | null;
 };
-
-type voidFn = () => void;
 
 const VoroodContext = createContext<VoroodContextValue | null>(null);
 
@@ -74,17 +81,11 @@ function uid(prefix: string): string {
 }
 
 export function VoroodProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [diary, setDiary] = useState<DiaryEntry[]>([]);
-  const [chat, setChat] = useState<ChatMessage[]>([]);
-
-  useEffect(() => {
-    setProfile(loadProfile());
-    setDiary(loadDiary());
-    setChat(loadChat());
-    setReady(true);
-  }, []);
+  const { ready, profile, diary, chat, saveFailed, hasDamagedData } = useSyncExternalStore(
+    subscribeLocalData,
+    getLocalSnapshot,
+    () => SERVER_SNAPSHOT,
+  );
 
   const dateKey = todayKey();
   const yesterdayKey = shiftDateKey(dateKey, -1);
@@ -106,15 +107,9 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
   const completeOnboarding = useCallback((input: OnboardingInput) => {
     const targets = computeDailyTargets(input);
     const now = new Date().toISOString();
-    const next: UserProfile = {
-      id: uid("usr"),
-      ...input,
-      ...targets,
-      createdAt: now,
-      updatedAt: now,
-    };
-    saveProfile(next);
-    setProfile(next);
+    updateLocalData(() => ({
+      profile: { id: uid("usr"), ...input, ...targets, createdAt: now, updatedAt: now },
+    }));
   }, []);
 
   const addEntry = useCallback(
@@ -135,11 +130,7 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
         source: entry.source,
         createdAt: new Date().toISOString(),
       };
-      setDiary((prev) => {
-        const merged = [next, ...prev].slice(0, 2000);
-        saveDiary(merged);
-        return merged;
-      });
+      updateLocalData((current) => ({ diary: [next, ...current.diary] }));
     },
     [],
   );
@@ -151,8 +142,8 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
         source?: DiaryEntrySource;
       },
     ) => {
-      setDiary((prev) => {
-        const merged = prev.map((entry) =>
+      updateLocalData((current) => ({
+        diary: current.diary.map((entry) =>
           entry.id === id
             ? {
                 ...entry,
@@ -164,71 +155,70 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
                 source: patch.source ?? entry.source,
               }
             : entry,
-        );
-        saveDiary(merged);
-        return merged;
-      });
+        ),
+      }));
     },
     [],
   );
 
   const copyYesterday = useCallback(() => {
-    const sourceKey = shiftDateKey(todayKey(), -1);
+    const today = todayKey();
+    const sourceKey = shiftDateKey(today, -1);
     let copied = 0;
-    setDiary((prev) => {
-      const yesterday = prev.filter((entry) => entry.dateKey === sourceKey);
+    updateLocalData((current) => {
+      const yesterday = current.diary.filter((entry) => entry.dateKey === sourceKey);
       copied = yesterday.length;
-      if (copied === 0) return prev;
+      if (copied === 0) return {};
       const now = new Date().toISOString();
       const copies = yesterday.map((entry) => ({
         ...entry,
         id: uid("ent"),
-        dateKey: todayKey(),
+        dateKey: today,
         createdAt: now,
       }));
-      const merged = [...copies, ...prev].slice(0, 2000);
-      saveDiary(merged);
-      return merged;
+      return { diary: [...copies, ...current.diary] };
     });
     return copied;
   }, []);
 
   const removeEntry = useCallback((id: string) => {
-    setDiary((prev) => {
-      const merged = prev.filter((e) => e.id !== id);
-      saveDiary(merged);
-      return merged;
-    });
-  }, []);
-
-  const resetAll = useCallback(() => {
-    clearProfile();
-    saveDiary([]);
-    saveChat([]);
-    setProfile(null);
-    setDiary([]);
-    setChat([]);
+    updateLocalData((current) => ({ diary: current.diary.filter((e) => e.id !== id) }));
   }, []);
 
   const appendChat = useCallback((role: ChatMessage["role"], content: string) => {
-    setChat((prev) => {
-      const merged = [
-        ...prev,
-        {
-          id: uid("msg"),
-          role,
-          content,
-          createdAt: new Date().toISOString(),
-        },
-      ];
-      saveChat(merged);
-      return merged;
-    });
+    const message = { id: uid("msg"), role, content, createdAt: new Date().toISOString() };
+    updateLocalData((current) => ({ chat: [...current.chat, message] }));
+  }, []);
+
+  const exportBackup = useCallback(
+    () => buildBackup(getLocalSnapshot(), readDamagedCopies()),
+    [],
+  );
+
+  const hasDifferentProfile = useCallback(
+    (backup: BackupContent) => profilesDiffer(getLocalSnapshot().profile, backup.profile),
+    [],
+  );
+
+  const importBackup = useCallback((backup: BackupContent, replaceProfile: boolean) => {
+    let added = 0;
+    const saved = updateLocalData(
+      (current) => {
+        const { addedMeals, ...merged } = mergeBackup(current, backup, { replaceProfile });
+        added = addedMeals;
+        return merged;
+      },
+      { discardIfNotSaved: true },
+    );
+    return saved ? added : null;
   }, []);
 
   const value: VoroodContextValue = {
     ready,
+    saveFailed,
+    hasDamagedData,
     profile,
+    diaryCount: diary.length,
     entriesToday,
     entriesYesterday,
     eatenCalories,
@@ -242,8 +232,10 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     updateEntry,
     copyYesterday,
     removeEntry,
-    resetAll,
     appendChat,
+    exportBackup,
+    hasDifferentProfile,
+    importBackup,
   };
 
   return <VoroodContext.Provider value={value}>{children}</VoroodContext.Provider>;
