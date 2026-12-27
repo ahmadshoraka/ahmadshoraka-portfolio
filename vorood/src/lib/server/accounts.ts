@@ -113,3 +113,74 @@ export async function recover(
   await succeeded();
   return { user, token, recoveryCode };
 }
+
+/** Asks for the password again before a change that a borrowed, open phone must not allow. */
+async function confirmPassword(
+  user: SessionUser,
+  address: string,
+  password: string,
+): Promise<string> {
+  const succeeded = await countAttempt(limits.wrongPassword(user.username, address));
+  const { rows } = await getPool().query<{ password_hash: string }>(
+    "SELECT password_hash FROM users WHERE id = $1",
+    [user.id],
+  );
+  const passwordHash = rows[0]?.password_hash ?? null;
+  const matches = await verifyPassword(password, passwordHash);
+  if (!passwordHash || !matches) throw new ApiError(403, "wrong_password");
+  await succeeded();
+  return passwordHash;
+}
+
+/** Signs out every device, then opens a new session for this one. */
+export async function changePassword(
+  user: SessionUser,
+  address: string,
+  input: { password: string; newPassword: string },
+): Promise<string> {
+  const problem = findPasswordProblem(input.newPassword, user.username);
+  if (problem) throw new ApiError(400, problem);
+  const oldHash = await confirmPassword(user, address, input.password);
+  const newHash = await hashPassword(input.newPassword);
+  await inTransaction(async (client) => {
+    const updated = await client.query(
+      `UPDATE users SET password_hash = $3, password_changed_at = now()
+        WHERE id = $1 AND password_hash = $2`,
+      [user.id, oldHash, newHash],
+    );
+    if (updated.rowCount !== 1) throw new ApiError(403, "wrong_password");
+    await client.query("DELETE FROM sessions WHERE user_id = $1", [user.id]);
+  });
+  return openNewSession(user, newHash);
+}
+
+export async function renewRecoveryCode(
+  user: SessionUser,
+  address: string,
+  password: string,
+): Promise<string> {
+  const passwordHash = await confirmPassword(user, address, password);
+  const recoveryCode = createRecoveryCode();
+  const { rowCount } = await getPool().query(
+    `UPDATE users
+        SET recovery_hash = $3, temp_recovery_hash = NULL, temp_recovery_expires_at = NULL
+      WHERE id = $1 AND password_hash = $2`,
+    [user.id, passwordHash, hashRecoveryCode(recoveryCode)],
+  );
+  if (rowCount !== 1) throw new ApiError(403, "wrong_password");
+  return recoveryCode;
+}
+
+/** Every table with user data refers to users with ON DELETE CASCADE. */
+export async function deleteAccount(
+  user: SessionUser,
+  address: string,
+  password: string,
+): Promise<void> {
+  const passwordHash = await confirmPassword(user, address, password);
+  const { rowCount } = await getPool().query(
+    "DELETE FROM users WHERE id = $1 AND password_hash = $2",
+    [user.id, passwordHash],
+  );
+  if (rowCount !== 1) throw new ApiError(403, "wrong_password");
+}

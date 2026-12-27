@@ -3,6 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useAccount } from "@/components/account/use-account";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
@@ -22,6 +23,7 @@ function StartPendingLabel() {
 
 export default function HomePage() {
   const { ready, profile } = useVorood();
+  const account = useAccount();
   const router = useRouter();
 
   useEffect(() => {
@@ -48,6 +50,11 @@ export default function HomePage() {
         <Link href="/onboarding" className="btn btn-primary btn-block" aria-label="شروع کن">
           <StartPendingLabel />
         </Link>
+        {account.status === "signed-out" ? (
+          <Link href="/login" className="btn btn-ghost btn-block">
+            حساب دارم
+          </Link>
+        ) : null}
         <Link href="/settings" className="link-action hero-restore">
           فایل پشتیبان دارم
         </Link>

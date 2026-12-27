@@ -51,6 +51,7 @@ jobs:
       - name: Browser test
         env:
           E2E_OUT_DIR: ${{ runner.temp }}/e2e
+          TEST_DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/postgres
         run: |
           npm start -- -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/server.log" 2>&1 &
           curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-connrefused \

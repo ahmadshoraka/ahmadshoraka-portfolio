@@ -1,0 +1,105 @@
+export type AccountUser = { id: string; username: string };
+
+export type AccountState = {
+  /** "off" also covers "not known yet to be on", so nothing about accounts shows by mistake. */
+  status: "loading" | "off" | "unreachable" | "signed-out" | "signed-in";
+  signupOpen: boolean;
+  user: AccountUser | null;
+};
+
+export const LOADING_ACCOUNT: AccountState = { status: "loading", signupOpen: false, user: null };
+
+let state = LOADING_ACCOUNT;
+let started = false;
+const listeners = new Set<() => void>();
+
+function setState(next: AccountState) {
+  state = next;
+  listeners.forEach((listener) => listener());
+}
+
+export async function refreshAccount(): Promise<void> {
+  try {
+    const response = await fetch("/api/auth/session", { cache: "no-store" });
+    if (response.status === 503) {
+      setState({ status: "unreachable", signupOpen: false, user: null });
+      return;
+    }
+    const body = await response.json();
+    if (!response.ok || !body.enabled) {
+      setState({ status: "off", signupOpen: false, user: null });
+      return;
+    }
+    setState({
+      status: body.user ? "signed-in" : "signed-out",
+      signupOpen: body.signupOpen,
+      user: body.user,
+    });
+  } catch {
+    setState({ status: "off", signupOpen: false, user: null });
+  }
+}
+
+export function getAccount(): AccountState {
+  return state;
+}
+
+export function subscribeAccount(listener: () => void): () => void {
+  listeners.add(listener);
+  if (!started) {
+    started = true;
+    void refreshAccount();
+  }
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const MESSAGES: Record<string, string> = {
+  wrong_credentials: "نام کاربری یا رمز درست نیست.",
+  wrong_password: "رمز فعلی درست نیست.",
+  wrong_recovery_code: "نام کاربری یا کد بازیابی درست نیست، یا کد قبلاً استفاده شده.",
+  wrong_invite: "کد دعوت درست نیست. آن را از کسی که دعوتت کرده بپرس.",
+  signup_closed: "ثبت‌نام فعلاً بسته است.",
+  username_format: "نام کاربری باید ۳ تا ۲۰ نویسه باشد: حرف انگلیسی، عدد یا _ و با حرف شروع شود.",
+  username_taken: "این نام کاربری گرفته شده. یکی دیگر انتخاب کن.",
+  password_short: "رمز باید دست‌کم ۱۰ نویسه باشد.",
+  password_long: "رمز خیلی بلند است.",
+  password_common: "این رمز را راحت می‌شود حدس زد. چند کلمه بی‌ربط کنار هم بگذار.",
+  password_is_username: "رمز نباید همان نام کاربری باشد.",
+  signed_out: "از حسابت خارج شده‌ای. دوباره وارد شو.",
+  busy: "سرور شلوغ است. چند ثانیه دیگر دوباره امتحان کن.",
+};
+
+const FALLBACK = "الان به سرور وصل نمی‌شویم. کمی بعد دوباره امتحان کن.";
+
+function messageFor(code: string | undefined, retryAfter: number | undefined): string {
+  if (code === "too_many_attempts") {
+    const minutes = Math.max(1, Math.ceil((retryAfter ?? 60) / 60)).toLocaleString("fa-IR");
+    return `تلاش‌ها زیاد شد. ${minutes} دقیقه دیگر دوباره امتحان کن.`;
+  }
+  return MESSAGES[code ?? ""] ?? FALLBACK;
+}
+
+export type AccountAnswer = { user?: AccountUser; recoveryCode?: string };
+
+/** Sends an account request. Throws an Error whose message can be shown as it is. */
+export async function accountRequest(path: string, body: object = {}): Promise<AccountAnswer> {
+  let response: Response;
+  let answer: AccountAnswer & { error?: string; retryAfter?: number };
+  try {
+    response = await fetch(`/api/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    answer = await response.json();
+  } catch {
+    throw new Error(FALLBACK);
+  }
+  if (!response.ok) {
+    if (answer.error === "signed_out") void refreshAccount();
+    throw new Error(messageFor(answer.error, answer.retryAfter));
+  }
+  return answer;
+}

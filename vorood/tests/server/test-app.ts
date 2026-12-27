@@ -25,6 +25,9 @@ export async function startTestApp(origin: string) {
     VOROOD_INVITE_CODE: INVITE,
   });
   const routes: Record<string, { GET?: Route; POST?: Route }> = {
+    "account/password": await import("@/app/api/account/password/route"),
+    "account/recovery-code": await import("@/app/api/account/recovery-code/route"),
+    "account/delete": await import("@/app/api/account/delete/route"),
     signup: await import("@/app/api/auth/signup/route"),
     login: await import("@/app/api/auth/login/route"),
     logout: await import("@/app/api/auth/logout/route"),
@@ -44,7 +47,7 @@ export async function startTestApp(origin: string) {
       const method = body === undefined ? "GET" : "POST";
       const route = routes[name][method];
       if (!route) throw new Error(`${name} has no ${method} handler`);
-      const request = new Request(`${origin}/api/auth/${name}`, {
+      const request = new Request(`${origin}/api/${name.includes("/") ? name : `auth/${name}`}`, {
         method,
         headers: {
           host: url.host,
