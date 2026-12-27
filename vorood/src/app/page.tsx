@@ -48,6 +48,9 @@ export default function HomePage() {
         <Link href="/onboarding" className="btn btn-primary btn-block" aria-label="شروع کن">
           <StartPendingLabel />
         </Link>
+        <Link href="/settings" className="link-action hero-restore">
+          فایل پشتیبان دارم
+        </Link>
       </div>
     </section>
   );
