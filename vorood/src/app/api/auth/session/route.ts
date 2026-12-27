@@ -1,11 +1,21 @@
-import { accountsFor } from "@/lib/server/account-gate";
+import { accountRoute, accountsFor } from "@/lib/server/account-gate";
+import { findSession } from "@/lib/server/sessions";
 
 export const runtime = "nodejs";
 
-/** Always answers, so the app can tell whether to show anything about accounts. */
+const currentSession = accountRoute(async (request, config) => {
+  const session = await findSession(request, config);
+  const response = Response.json({
+    enabled: true,
+    signupOpen: config.inviteCode !== null,
+    user: session?.user ?? null,
+  });
+  session?.keepAlive(response);
+  return response;
+});
+
+/** Unlike the other account routes, answers while accounts are off, so the app can hide them. */
 export async function GET(request: Request) {
-  return Response.json(
-    { enabled: accountsFor(request) !== null },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  if (accountsFor(request)) return currentSession(request, undefined);
+  return Response.json({ enabled: false }, { headers: { "Cache-Control": "no-store" } });
 }

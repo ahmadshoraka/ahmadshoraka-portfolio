@@ -13,16 +13,18 @@ async function askServer(port, settings, hosts) {
     ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
     { env, stdio: "ignore" },
   );
-  const get = (path, headers = {}) =>
+  const send = (method, path, headers = {}) =>
     new Promise((resolve, reject) => {
       http
-        .get({ host: "127.0.0.1", port, path, headers }, (response) => {
+        .request({ host: "127.0.0.1", port, method, path, headers }, (response) => {
           let body = "";
           response.on("data", (chunk) => (body += chunk));
           response.on("end", () => resolve({ status: response.statusCode, body }));
         })
-        .on("error", reject);
+        .on("error", reject)
+        .end();
     });
+  const get = (path, headers) => send("GET", path, headers);
   try {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -38,7 +40,14 @@ async function askServer(port, settings, hosts) {
     for (const headers of hosts) {
       const { status, body } = await get("/api/auth/session", headers);
       assert.equal(status, 200);
-      answers.push(JSON.parse(body).enabled);
+      const { enabled } = JSON.parse(body);
+      // While accounts are off, the routes behave as if they did not exist. While on,
+      // these requests have no Origin header and must be refused before any work.
+      for (const name of ["signup", "login", "logout", "recover"]) {
+        const answer = await send("POST", `/api/auth/${name}`, headers);
+        assert.equal(answer.status, enabled ? 403 : 404, name);
+      }
+      answers.push(enabled);
     }
     return answers;
   } finally {

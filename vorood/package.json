@@ -11,6 +11,7 @@
     "foods:build": "node scripts/foods/build.mjs",
     "test:foods": "node scripts/foods/build.mjs --check",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/db/migrate.mjs",
+    "account:recovery-code": "node --env-file-if-exists=.env.local scripts/db/recovery-code.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test:unit": "node --import tsx --test \"tests/**/*.test.ts\"",
     "test:e2e": "node scripts/e2e-smoke.mjs && node scripts/e2e-local-data.mjs && node scripts/e2e-auth-switch.mjs"
