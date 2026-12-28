@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { EnabledAuthConfig } from "./account-gate";
 import { ApiError } from "./api-error";
 import { countAttempt, limits } from "./attempts";
-import { findPasswordProblem, parseUsername } from "./credentials";
+import { findPasswordProblem, normalizeUsername, parseUsername } from "./credentials";
 import { getPool, inTransaction } from "./db";
 import { hashPassword, verifyPassword } from "./password-hash";
 import { createRecoveryCode, hashRecoveryCode } from "./recovery-code.mjs";
@@ -60,7 +60,7 @@ export async function logIn(
 ): Promise<SignedIn> {
   const username = parseUsername(input.username);
   const succeeded = await countAttempt(
-    limits.wrongLogin(username ?? input.username.trim().toLowerCase(), address),
+    limits.wrongLogin(normalizeUsername(input.username), address),
   );
   const { rows } = await getPool().query<SessionUser & { password_hash: string }>(
     "SELECT id, username, password_hash FROM users WHERE username = $1",
@@ -84,7 +84,7 @@ export async function recover(
   if (problem) throw new ApiError(400, problem);
 
   const succeeded = await countAttempt(
-    limits.wrongRecoveryCode(username ?? input.username.trim().toLowerCase(), address),
+    limits.wrongRecoveryCode(normalizeUsername(input.username), address),
   );
   const usedHash = hashRecoveryCode(input.recoveryCode);
   const codeMatches = `(recovery_hash = $2 OR (temp_recovery_hash = $2 AND temp_recovery_expires_at > now()))`;

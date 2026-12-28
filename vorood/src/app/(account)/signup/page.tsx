@@ -60,7 +60,7 @@ export default function SignupPage() {
               required
             />
           </div>
-          <UsernameField hint="حرف انگلیسی، عدد یا _ ؛ مثلاً sara_85" />
+          <UsernameField hint="حرف فارسی یا انگلیسی، عدد و _ بدون فاصله؛ مثل سارا_۸۵" />
           <PasswordField isNew />
         </AccountForm>
         <p className="field-hint">

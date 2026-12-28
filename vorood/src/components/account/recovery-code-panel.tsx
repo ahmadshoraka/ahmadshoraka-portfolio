@@ -42,6 +42,9 @@ export function RecoveryCodePanel({
         اگر رمزت را فراموش کنی، فقط با این کد می‌توانی خودت رمز تازه بسازی. این کد دیگر نشان داده
         نمی‌شود.
       </p>
+      <p>
+        نام کاربری: <strong><bdi>{username}</bdi></strong>
+      </p>
       <p className="recovery-code" dir="ltr">
         {code}
       </p>

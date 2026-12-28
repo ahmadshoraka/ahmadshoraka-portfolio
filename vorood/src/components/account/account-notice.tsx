@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isolate } from "@/lib/account/client";
 import { useAccount } from "./use-account";
 import { useSync } from "./use-sync";
 
@@ -16,7 +17,7 @@ export function AccountNotice() {
   let action = { href: "/connect", label: "وصل کن" };
   if (account.user && owner?.id !== account.user.id) {
     text = owner
-      ? `این دستگاه هنوز مال حساب ${owner.username} است.`
+      ? `این دستگاه هنوز مال حساب ${isolate(owner.username)} است.`
       : "وعده‌های این دستگاه هنوز به حسابت وصل نشده.";
   } else if (owner && status === "signed-out") {
     text = "از حسابت خارج شده‌ای. وعده‌ها فعلاً فقط روی همین دستگاه می‌مانند.";

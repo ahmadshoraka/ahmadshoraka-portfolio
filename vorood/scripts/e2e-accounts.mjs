@@ -165,6 +165,45 @@ try {
   await submit(laptop, "وارد شو");
   await alert(laptop, "نام کاربری یا رمز درست نیست");
 
+  // A Persian name: an invisible mark is refused, while the same name typed with a
+  // half-space and Persian digits is accepted, and logs in typed that way or from an
+  // Arabic keyboard. In dark, then light.
+  const typedName = "علی\u200cرضا_۸۵";
+  const persian = await openDevice({ colorScheme: "dark" });
+  await persian.goto(`${BASE}/signup`, { waitUntil: "networkidle" });
+  await field(persian, "کد دعوت").fill(INVITE);
+  await field(persian, "نام کاربری").fill("علی\u200cرضا\u200f_۸۵");
+  await field(persian, "رمز").fill(PASSWORD);
+  await submit(persian, "حساب بساز");
+  await alert(persian, "فقط حرف فارسی، عربی یا انگلیسی");
+  await field(persian, "نام کاربری").fill(typedName);
+  assert.equal(await field(persian, "نام کاربری").inputValue(), typedName);
+  assert.ok(await field(persian, "نام کاربری").evaluate((input) => input.matches(":dir(rtl)")));
+  await submit(persian, "حساب بساز");
+  await persian.getByRole("heading", { name: "حسابت ساخته شد" }).waitFor();
+  await persian.getByText("نام کاربری: علیرضا_85").waitFor();
+  await noSidewaysScroll(persian);
+  await persian.screenshot({ path: path.join(outDir, "accounts-persian-name-created-dark.png") });
+  await persian.getByRole("checkbox").check();
+  await persian.getByRole("button", { name: "ادامه" }).click();
+  await persian.waitForURL("**/onboarding");
+  assert.equal(await username(persian), "علیرضا_85");
+
+  for (const typed of [typedName, "عليرضا_٨٥"]) {
+    const device = await openDevice({ colorScheme: "light" });
+    await device.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+    await field(device, "نام کاربری").fill(typed);
+    await field(device, "رمز").fill(PASSWORD);
+    await submit(device, "وارد شو");
+    await device.waitForURL(/\/(today|onboarding)$/);
+    assert.equal(await username(device), "علیرضا_85", typed);
+    if (typed !== typedName) continue;
+    await device.goto(`${BASE}/account`, { waitUntil: "networkidle" });
+    await device.getByText("حساب علیرضا_85").waitFor();
+    await noSidewaysScroll(device);
+    await device.screenshot({ path: path.join(outDir, "accounts-persian-name-light.png") });
+  }
+
   // While accounts are off, nothing on screen mentions them.
   const visitor = await openDevice();
   for (const [page, landmark] of [

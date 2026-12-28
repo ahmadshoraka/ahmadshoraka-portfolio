@@ -1,5 +1,8 @@
 import { toAsciiDigits } from "@/lib/foods/normalize";
 import commonPasswords from "./common-passwords.json";
+import { normalizeUsername } from "./username.mjs";
+
+export { normalizeUsername, parseUsername } from "./username.mjs";
 
 export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_LENGTH = 200;
@@ -9,12 +12,6 @@ export type PasswordProblem =
   | "password_long"
   | "password_common"
   | "password_is_username";
-
-/** Latin letters only: many Persian letters look the same but are different characters. */
-export function parseUsername(typed: string): string | null {
-  const username = toAsciiDigits(typed).trim().toLowerCase();
-  return /^[a-z][a-z0-9_]{2,19}$/.test(username) ? username : null;
-}
 
 // Entries of 10+ characters from the 100,000 most used passwords in SecLists (MIT):
 // Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt
@@ -44,7 +41,7 @@ export function findPasswordProblem(
   if ([...password].length < MIN_PASSWORD_LENGTH) return "password_short";
   if (password.length > MAX_PASSWORD_LENGTH) return "password_long";
   // Also catches the username with only digits or signs added.
-  const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}]/gu, "");
+  const letters = (text: string) => normalizeUsername(text).replace(/[^\p{L}]/gu, "");
   if (username && letters(password) === letters(username)) return "password_is_username";
   return isEasyToGuess(password) ? "password_common" : null;
 }
