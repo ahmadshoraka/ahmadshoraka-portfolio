@@ -109,7 +109,7 @@ export default function ConnectPage() {
         <section className="panel">
           <LeaveDevice
             signedIn={false}
-            label={`پاک کردن داده‌های ${isolate(step.username)}`}
+            label={`پاک کردن داده‌های ${step.username}`}
             onLeft={() => void join({})}
           />
           <div className="settings-actions">
