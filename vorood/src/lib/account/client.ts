@@ -15,6 +15,11 @@ export type AccountState = {
 
 const RETRY_MS = 30_000;
 
+/** For text, not JSX (use <bdi> there): keeps a name with both Persian and English letters in its own order. */
+export function isolate(username: string): string {
+  return `\u2068${username}\u2069`;
+}
+
 export const LOADING_ACCOUNT: AccountState = {
   status: "loading",
   signupOpen: false,
@@ -89,7 +94,8 @@ const MESSAGES: Record<string, string> = {
   wrong_recovery_code: "نام کاربری یا کد بازیابی درست نیست، یا کد قبلاً استفاده شده.",
   wrong_invite: "کد دعوت درست نیست. آن را از کسی که دعوتت کرده بپرس.",
   signup_closed: "ثبت‌نام فعلاً بسته است.",
-  username_format: "نام کاربری باید ۳ تا ۲۰ نویسه باشد: حرف انگلیسی، عدد یا _ و با حرف شروع شود.",
+  username_format:
+    "نام کاربری باید ۳ تا ۲۰ نویسه و بدون فاصله باشد، با حرف شروع شود و فقط حرف فارسی، عربی یا انگلیسی، عدد یا _ داشته باشد.",
   username_taken: "این نام کاربری گرفته شده. یکی دیگر انتخاب کن.",
   password_short: "رمز باید دست‌کم ۱۰ نویسه باشد.",
   password_long: "رمز خیلی بلند است.",

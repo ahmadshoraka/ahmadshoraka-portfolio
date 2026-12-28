@@ -11,7 +11,7 @@ export function UsernameField({ hint }: { hint?: string }) {
       <input
         id={id}
         name="username"
-        dir="ltr"
+        dir="auto"
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"

@@ -1,10 +1,13 @@
 import pg from "pg";
 import { createRecoveryCode, hashRecoveryCode } from "../../src/lib/server/recovery-code.mjs";
+import { parseUsername } from "../../src/lib/server/username.mjs";
 
 /** For a friend who lost both the password and the recovery code. Valid for one hour, once. */
 async function main() {
-  const username = process.argv[2]?.trim().toLowerCase();
-  if (!username) throw new Error("Usage: npm run account:recovery-code -- <username>");
+  const typed = process.argv[2];
+  if (!typed?.trim()) throw new Error("Usage: npm run account:recovery-code -- <username>");
+  const username = parseUsername(typed);
+  if (!username) throw new Error(`There is no account named ${typed}: that is not a valid username.`);
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set.");
   const code = createRecoveryCode();
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });

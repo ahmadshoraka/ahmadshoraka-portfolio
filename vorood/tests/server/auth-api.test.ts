@@ -77,11 +77,38 @@ describe("accounts on localhost", { skip: skipWithoutDatabase }, () => {
       return [status, body.error];
     };
     assert.deepEqual(await signUp({ inviteCode: "guess" }), [403, "wrong_invite"]);
-    assert.deepEqual(await signUp({ username: "احمد" }), [400, "username_format"]);
+    assert.deepEqual(await signUp({ username: "احمد\u200b" }), [400, "username_format"]);
     assert.deepEqual(await signUp({ password: "1234567890" }), [400, "password_common"]);
     assert.deepEqual(await signUp({ password: 5 }), [400, "invalid_body"]);
     assert.deepEqual(await signUp({}), [201, undefined]);
     assert.deepEqual(await signUp({ username: "Ahmad" }), [409, "username_taken"]);
+  });
+
+  test("a Persian name is one account however the keyboard types it", async () => {
+    const phone = app.browser();
+    const created = await phone.signUp("علی‌رضا_۱۳۸۰");
+    assert.equal(created.status, 201);
+    assert.equal(created.body.user.username, "علیرضا_1380");
+    assert.equal((await app.browser().signUp("عليرضا_1380")).status, 409);
+    assert.equal((await app.browser().signUp("علیرضا_١٣٨٠")).status, 409);
+    assert.equal((await app.browser().logIn("عَليرضا_١٣٨٠")).status, 200);
+    assert.equal((await app.browser().logIn("علی\u200fرضا_1380")).status, 401);
+
+    const recovered = await app.browser().call("recover", {
+      username: "علي‌رضا_1380",
+      recoveryCode: created.body.recoveryCode,
+      newPassword: NEW_PASSWORD,
+    });
+    assert.equal(recovered.status, 200);
+  });
+
+  test("the ways of typing one name share its wrong-password limit", async () => {
+    await app.browser().signUp("کیان");
+    const attacker = app.browser("10.0.0.66");
+    for (const typed of ["کیان", "كيان", "کیـان", "كیان", "کيان"]) {
+      assert.equal((await attacker.logIn(typed, "wrong-password-here")).status, 401, typed);
+    }
+    assert.equal((await attacker.logIn("کیان")).status, 429);
   });
 
   test("two sign-ups with one name at the same moment make one account", async () => {
@@ -249,6 +276,16 @@ describe("accounts on localhost", { skip: skipWithoutDatabase }, () => {
     assert.equal((await recover(code)).status, 200);
     assert.equal((await recover(code)).status, 401);
     await assert.rejects(run("nobody"), /There is no account named nobody/);
+    await assert.rejects(run("a b"), /not a valid username/);
+
+    await app.browser().signUp("علیرضا");
+    const persian = (await run("عليرضا")).stdout;
+    assert.match(persian, /One-time code for علیرضا/);
+    const persianCode = persian.match(/\w{5}(-\w{5}){3}/)![0];
+    const recovered = await app
+      .browser()
+      .call("recover", { username: "علی‌رضا", recoveryCode: persianCode, newPassword: NEW_PASSWORD });
+    assert.equal(recovered.status, 200);
   });
 
   test("changing the password needs the old one and signs out other devices", async () => {

@@ -6,7 +6,7 @@ import { AccountScreen } from "@/components/account/account-screen";
 import { LeaveDevice } from "@/components/account/leave-device";
 import { useAccount } from "@/components/account/use-account";
 import { LoadingScreen } from "@/components/loading-screen";
-import { refreshAccount } from "@/lib/account/client";
+import { isolate, refreshAccount } from "@/lib/account/client";
 import { formatNumberFa } from "@/lib/calories";
 import { joinAccount, type JoinChoices, type JoinStep } from "@/lib/sync/join";
 import type { UserProfile } from "@/lib/types";
@@ -104,12 +104,12 @@ export default function ConnectPage() {
     return (
       <AccountScreen
         title="این دستگاه مال حساب دیگری است"
-        intro={`وعده‌های حساب ${step.username} هنوز روی این دستگاه است. برای اینکه با حساب تو قاطی نشود، اول باید پاک شود.`}
+        intro={`وعده‌های حساب ${isolate(step.username)} هنوز روی این دستگاه است. برای اینکه با حساب تو قاطی نشود، اول باید پاک شود.`}
       >
         <section className="panel">
           <LeaveDevice
             signedIn={false}
-            label={`پاک کردن داده‌های ${step.username}`}
+            label={`پاک کردن داده‌های ${isolate(step.username)}`}
             onLeft={() => void join({})}
           />
           <div className="settings-actions">

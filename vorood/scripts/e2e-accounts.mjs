@@ -165,6 +165,39 @@ try {
   await submit(laptop, "وارد شو");
   await alert(laptop, "نام کاربری یا رمز درست نیست");
 
+  // A Persian name: an invisible mark is refused, the half-space and Persian digits are
+  // folded, and an Arabic keyboard logs in to the same account. In dark, then light.
+  const persian = await openDevice({ colorScheme: "dark" });
+  await persian.goto(`${BASE}/signup`, { waitUntil: "networkidle" });
+  await field(persian, "کد دعوت").fill(INVITE);
+  await field(persian, "نام کاربری").fill("علی‌رضا\u200f_۸۵");
+  await field(persian, "رمز").fill(PASSWORD);
+  await submit(persian, "حساب بساز");
+  await alert(persian, "فقط حرف فارسی، عربی یا انگلیسی");
+  await persian.screenshot({ path: path.join(outDir, "accounts-persian-name-error-dark.png") });
+  await field(persian, "نام کاربری").fill("علی‌رضا_۸۵");
+  assert.ok(await field(persian, "نام کاربری").evaluate((input) => input.matches(":dir(rtl)")));
+  await submit(persian, "حساب بساز");
+  await persian.getByRole("heading", { name: "حسابت ساخته شد" }).waitFor();
+  await persian.getByText("نام کاربری: علیرضا_85").waitFor();
+  await noSidewaysScroll(persian);
+  await persian.getByRole("checkbox").check();
+  await persian.getByRole("button", { name: "ادامه" }).click();
+  await persian.waitForURL("**/onboarding");
+  assert.equal(await username(persian), "علیرضا_85");
+
+  const persianLaptop = await openDevice({ colorScheme: "light" });
+  await persianLaptop.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  await field(persianLaptop, "نام کاربری").fill("عليرضا_٨٥");
+  await field(persianLaptop, "رمز").fill(PASSWORD);
+  await submit(persianLaptop, "وارد شو");
+  await persianLaptop.waitForURL(/\/(today|onboarding)$/);
+  assert.equal(await username(persianLaptop), "علیرضا_85");
+  await persianLaptop.goto(`${BASE}/account`, { waitUntil: "networkidle" });
+  await persianLaptop.getByText("حساب علیرضا_85").waitFor();
+  await noSidewaysScroll(persianLaptop);
+  await persianLaptop.screenshot({ path: path.join(outDir, "accounts-persian-name-light.png") });
+
   // While accounts are off, nothing on screen mentions them.
   const visitor = await openDevice();
   for (const [page, landmark] of [
