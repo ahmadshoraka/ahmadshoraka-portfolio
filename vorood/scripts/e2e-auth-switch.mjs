@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { startServer } from "./e2e-server.mjs";
 
+const NOT_FOUND_TITLE = "<title>صفحه پیدا نشد | ورود</title>";
+
 /** Starts the production build with these settings and reports what each address sees. */
 async function askServer(port, settings, hosts) {
   const server = await startServer(port, settings);
@@ -19,6 +21,9 @@ async function askServer(port, settings, hosts) {
   const get = (path, headers) => send("GET", path, headers);
   try {
     assert.equal((await get("/today")).status, 200);
+    const missing = await get("/no-such-page");
+    assert.equal(missing.status, 404);
+    assert.ok(missing.body.includes(NOT_FOUND_TITLE));
     const answers = [];
     for (const headers of hosts) {
       const { status, body } = await get("/api/auth/session", headers);
@@ -37,6 +42,7 @@ async function askServer(port, settings, hosts) {
         // Next.js has already sent status 200 when the page turns out not to exist.
         assert.equal(page.body.includes('content="noindex"'), !enabled, path);
         assert.ok(enabled || !page.body.includes("<form"), path);
+        assert.equal(page.body.includes(NOT_FOUND_TITLE), !enabled, path);
       }
       answers.push(enabled);
     }

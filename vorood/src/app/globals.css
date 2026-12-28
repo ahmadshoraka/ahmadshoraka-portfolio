@@ -1541,6 +1541,92 @@ textarea {
   white-space: nowrap;
 }
 
+.not-found {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.95rem;
+  padding-block: 1.25rem 0.5rem;
+  animation: rise 420ms ease both;
+}
+
+.not-found-card {
+  text-align: center;
+  padding: 1.5rem 1.2rem 1.35rem;
+}
+
+.not-found-art {
+  display: block;
+  width: 9.5rem;
+  height: auto;
+  margin: 0 auto 0.35rem;
+  color: var(--accent);
+}
+
+.not-found-shadow {
+  fill: var(--progress-track);
+}
+
+.not-found-plate {
+  fill: var(--surface-strong);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.not-found-well {
+  fill: var(--leaf-soft);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
+}
+
+.not-found-line,
+.not-found-mark {
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.not-found-mark {
+  stroke: var(--honey);
+}
+
+.not-found-code {
+  margin: 0;
+  font-size: clamp(2.9rem, 15vw, 3.8rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: var(--brand);
+}
+
+.not-found-card h1 {
+  margin: 0.45rem 0 0.4rem;
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+}
+
+.not-found-card .muted {
+  margin: 0 auto;
+  max-width: 32ch;
+}
+
+.not-found-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .not-found-well,
+  .not-found-mark {
+    transform-origin: 80px 54px;
+    animation: pulse 2.6s ease-in-out infinite;
+  }
+}
+
 @media (max-width: 360px) {
   .stat strong {
     font-size: 1rem;
@@ -1701,6 +1787,11 @@ textarea {
 
   .form-intro h2 {
     font-size: 1.45rem;
+  }
+
+  .not-found {
+    width: min(28rem, 100%);
+    margin-inline: auto;
   }
 
   .form-actions {

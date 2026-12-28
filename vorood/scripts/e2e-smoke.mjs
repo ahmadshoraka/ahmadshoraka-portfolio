@@ -608,5 +608,58 @@ if (
   process.exit(1);
 }
 
+// A page that does not exist: Persian, in the app's colors, with a way back to today.
+for (const colorScheme of ["light", "dark"]) {
+  const lost = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    locale: "fa-IR",
+    colorScheme,
+  });
+  const lostErrors = [];
+  lost.on("pageerror", (e) => lostErrors.push(String(e)));
+  await lost.goto("http://127.0.0.1:3000/", { waitUntil: "domcontentloaded" });
+  await lost.evaluate((data) => {
+    localStorage.setItem("vorood.profile.v1", data.profile);
+  }, stored);
+  const answer = await lost.goto("http://127.0.0.1:3000/no-such-page", {
+    waitUntil: "networkidle",
+  });
+  const heading = lost.getByRole("heading", { name: "این صفحه پیدا نشد" });
+  const notFound = await lost.evaluate(() => {
+    const card = document.querySelector(".not-found-card");
+    const m = card && getComputedStyle(card).backgroundImage.match(/(\d+),\s*(\d+),\s*(\d+)/);
+    return {
+      dir: document.documentElement.dir,
+      title: document.title,
+      bottomNav: Boolean(document.querySelector(".bottom-nav")),
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      cardLum: m ? (Number(m[1]) * 299 + Number(m[2]) * 587 + Number(m[3]) * 114) / 1000 : null,
+    };
+  });
+  await lost.screenshot({ path: path.join(outDir, `vorood-not-found-${colorScheme}.png`) });
+  const dark = colorScheme === "dark";
+  if (
+    answer.status() !== 404 ||
+    !(await heading.isVisible()) ||
+    notFound.dir !== "rtl" ||
+    notFound.title !== "صفحه پیدا نشد | ورود" ||
+    notFound.bottomNav ||
+    notFound.overflow > 1 ||
+    notFound.cardLum == null ||
+    (dark ? notFound.cardLum > 70 : notFound.cardLum < 200)
+  ) {
+    console.error("FAIL: not-found page", colorScheme, answer.status(), notFound);
+    process.exit(1);
+  }
+  await lost.getByRole("link", { name: "برو به امروز" }).click();
+  await lost.waitForURL("**/today");
+  await lost.locator("nav.bottom-nav").getByRole("link", { name: "امروز" }).waitFor();
+  if (lostErrors.length) {
+    console.error("FAIL: not-found page errors", lostErrors);
+    process.exit(1);
+  }
+  await lost.close();
+}
+
 await browser.close();
 console.log("E2E PASS");
