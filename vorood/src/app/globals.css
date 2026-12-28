@@ -280,10 +280,11 @@ textarea {
 }
 
 .account-links {
-  display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0 1rem;
+  display: flex;
+  align-items: center;
 }
 
 .recovery-code {
