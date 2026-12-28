@@ -199,6 +199,11 @@ try {
   await shot(offline, "offline-page");
   await offline.getByRole("link", { name: "برو به امروز" }).click();
   await offline.waitForURL("**/today");
+  // Without the server there is no telling whether an unknown page exists.
+  await offline.goto(`${BASE}/no-such-page`);
+  await offline.waitForURL("**/offline");
+  await offline.goto(`${BASE}/today`);
+  await offline.locator(".meal-item").filter({ hasText: "املت بی‌اینترنت" }).waitFor();
 
   // Back online, the meal reaches the account by itself.
   await context.setOffline(false);
@@ -224,6 +229,11 @@ try {
       }
     }
   }
+  // With the worker in charge, a missing page still reaches the server and is never stored.
+  const missing = await offline.goto(`${BASE}/no-such-page`, { waitUntil: "networkidle" });
+  assert.equal(missing.status(), 404);
+  await offline.getByRole("heading", { name: "این صفحه پیدا نشد" }).waitFor();
+  assert.ok(await offline.evaluate(() => Boolean(navigator.serviceWorker.controller)));
   await offline.goto(`${BASE}/account`, { waitUntil: "networkidle" });
   await assertNothingPersonal(offline);
   await press(offline, "خروج از حساب");
