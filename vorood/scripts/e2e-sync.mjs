@@ -117,6 +117,23 @@ try {
   assert.deepEqual(await names(laptop), oldMeals.map((meal) => meal.name).sort());
   assert.deepEqual(await stored(laptop, "profile"), JSON.parse(oldBuild["vorood.profile.v1"]));
 
+  // Editing the profile is stored on the account and arrives on the other device.
+  const targetBefore = (await stored(phone, "profile")).dailyCalorieTarget;
+  await phone.goto(`${BASE}/today`, { waitUntil: "networkidle" });
+  await phone.getByRole("link", { name: "پروفایل", exact: true }).click();
+  await phone.waitForURL("**/profile");
+  await phone.getByRole("button", { name: "ویرایش اطلاعات" }).click();
+  await field(phone, "وزن فعلی").fill("80");
+  await press(phone, "ذخیره تغییرات");
+  await phone.getByText("پروفایل ذخیره شد").waitFor();
+  await until("profile is sent", async () => (await stored(phone, "sync")).profileChange === null);
+  const edited = await stored(phone, "profile");
+  assert.equal(edited.weightKg, 80);
+  assert.notEqual(edited.dailyCalorieTarget, targetBefore);
+  await laptop.reload({ waitUntil: "networkidle" });
+  await until("laptop has the new profile", async () => (await stored(laptop, "profile")).weightKg === 80);
+  assert.equal((await stored(laptop, "profile")).dailyCalorieTarget, edited.dailyCalorieTarget);
+
   // Meals logged without a connection are kept, then sent on their own.
   await phone.goto(`${BASE}/log`, { waitUntil: "networkidle" });
   await phone.context().setOffline(true);

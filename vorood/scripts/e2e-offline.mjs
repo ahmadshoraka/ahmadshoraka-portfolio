@@ -193,6 +193,13 @@ try {
     (await offline.getByLabel("نام غذا").inputValue()) === "املت بی‌اینترنت");
   await offline.goto(`${BASE}/settings`);
   await offline.getByText("۱ تغییر هنوز به حسابت نرسیده").waitFor();
+  await offline.goto(`${BASE}/profile`);
+  await offline.getByRole("heading", { name: "اطلاعات فعلی" }).waitFor();
+  await offline.getByRole("button", { name: "ویرایش اطلاعات" }).click();
+  await offline.getByLabel("وزن فعلی").fill("71");
+  await press(offline, "ذخیره تغییرات");
+  await offline.getByText("پروفایل ذخیره شد").waitFor();
+  await until("offline profile is queued", async () => (await read(offline, "sync")).profileChange !== null);
   await offline.goto(`${BASE}/account`);
   await offline.waitForURL("**/offline");
   await offline.getByRole("heading", { name: "این صفحه اینترنت می‌خواهد" }).waitFor();
@@ -208,6 +215,7 @@ try {
   // Back online, the meal reaches the account by itself.
   await context.setOffline(false);
   await until("meal is sent", async () => (await read(offline, "sync")).outbox.length === 0);
+  await until("profile is sent", async () => (await read(offline, "sync")).profileChange === null);
   await until("the note goes away", async () => (await offlineNote(offline).count()) === 0);
   const laptop = await openDevice();
   await laptop.goto(`${BASE}/login`);
@@ -216,12 +224,13 @@ try {
   await press(laptop, "وارد شو");
   await laptop.waitForURL("**/today");
   assert.ok((await names(laptop)).includes("املت بی‌اینترنت"));
+  assert.equal((await read(laptop, "profile")).weightKg, 71);
 
   // Nothing about a person is in any cache, before or after signing out.
   async function assertNothingPersonal(page) {
     const items = await cached(page);
     assert.ok(items.length > 10);
-    const allowed = /^\/(today|log|chat|settings|onboarding|offline|last-contact|_next\/static\/.+)?$/;
+    const allowed = /^\/(today|log|chat|settings|profile|onboarding|offline|last-contact|_next\/static\/.+)?$/;
     for (const item of items) {
       assert.match(item.path, allowed);
       for (const secret of ["ahmadtest", "املت بی‌اینترنت", "آزما"]) {

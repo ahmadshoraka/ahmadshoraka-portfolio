@@ -9,6 +9,7 @@ export const OFFLINE_PAGES = [
   "/log",
   "/chat",
   "/settings",
+  "/profile",
   "/onboarding",
   "/offline",
 ];

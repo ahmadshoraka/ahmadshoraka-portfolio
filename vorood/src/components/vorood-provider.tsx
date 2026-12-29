@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { computeDailyTargets, shiftDateKey, todayKey } from "@/lib/calories";
+import { applyProfileEdit, type ProfileInput } from "@/lib/profile";
 import { startOffline } from "@/lib/offline/client";
 import {
   getLocalSnapshot,
@@ -18,26 +19,9 @@ import {
   updateLocalData,
 } from "@/lib/storage/local-store";
 import { startSync } from "@/lib/sync/engine";
-import type {
-  ActivityLevel,
-  ChatMessage,
-  DiaryEntry,
-  DiaryEntrySource,
-  Sex,
-  UserLevel,
-  UserProfile,
-} from "@/lib/types";
+import type { ChatMessage, DiaryEntry, DiaryEntrySource, UserProfile } from "@/lib/types";
 
-type OnboardingInput = {
-  name: string;
-  sex: Sex;
-  age: number;
-  heightCm: number;
-  weightKg: number;
-  targetWeightKg: number;
-  activity: ActivityLevel;
-  level: UserLevel;
-};
+type OnboardingInput = ProfileInput;
 
 type VoroodContextValue = {
   ready: boolean;
@@ -54,6 +38,7 @@ type VoroodContextValue = {
   eatenFatG: number;
   chat: ChatMessage[];
   completeOnboarding: (input: OnboardingInput) => void;
+  updateProfile: (input: ProfileInput) => void;
   addEntry: (entry: Omit<DiaryEntry, "id" | "dateKey" | "createdAt"> & { dateKey?: string }) => void;
   updateEntry: (
     id: string,
@@ -105,6 +90,12 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     updateLocalData(() => ({
       profile: { id: uid("usr"), ...input, ...targets, createdAt: now, updatedAt: now },
     }));
+  }, []);
+
+  const updateProfile = useCallback((input: ProfileInput) => {
+    updateLocalData((current) =>
+      current.profile ? { profile: applyProfileEdit(current.profile, input) } : {},
+    );
   }, []);
 
   const addEntry = useCallback(
@@ -200,6 +191,7 @@ export function VoroodProvider({ children }: { children: ReactNode }) {
     eatenFatG,
     chat,
     completeOnboarding,
+    updateProfile,
     addEntry,
     updateEntry,
     copyYesterday,

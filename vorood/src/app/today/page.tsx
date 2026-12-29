@@ -89,7 +89,12 @@ export default function TodayPage() {
     <AppShell title={`سلام ${profile.name}`}>
       <div className="today-layout">
         <section className="panel panel-hero">
-          <h2>بودجه کالری امروز</h2>
+          <div className="section-head">
+            <h2>بودجه کالری امروز</h2>
+            <Link href="/profile" className="link-action">
+              پروفایل
+            </Link>
+          </div>
           <div className="stat-row">
             <div className="stat">
               <strong>{formatNumberFa(profile.dailyCalorieTarget)}</strong>

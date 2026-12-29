@@ -8,21 +8,11 @@ import { startNavigationProgress } from "@/components/navigation-progress";
 import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
 import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
+import { PROFILE_ACTIVITY, PROFILE_LEVELS, PROFILE_LIMITS, PROFILE_SEX } from "@/lib/profile";
 import type { ActivityLevel, Sex, UserLevel } from "@/lib/types";
 
-const LEVELS: { id: UserLevel; label: string; hint: string }[] = [
-  { id: "beginner", label: "مبتدی", hint: "فقط کالری روزانه، ساده و شفاف" },
-  { id: "intermediate", label: "متوسط", hint: "کالری + پروتئین/کرب/چربی" },
-  { id: "pro", label: "حرفه‌ای", hint: "جزئیات بیشتر برای کنترل دقیق" },
-];
-
-const ACTIVITY: { id: ActivityLevel; label: string }[] = [
-  { id: "sedentary", label: "کم‌تحرک" },
-  { id: "light", label: "سبک" },
-  { id: "moderate", label: "متوسط" },
-  { id: "active", label: "فعال" },
-  { id: "very_active", label: "خیلی فعال" },
-];
+const LEVELS = PROFILE_LEVELS;
+const ACTIVITY = PROFILE_ACTIVITY;
 
 export default function OnboardingPage() {
   const { ready, completeOnboarding } = useVorood();
@@ -41,10 +31,10 @@ export default function OnboardingPage() {
 
   const resolved = useMemo(
     () => ({
-      age: numberOr(age, 28),
-      heightCm: numberOr(heightCm, 165),
-      weightKg: numberOr(weightKg, 70),
-      targetWeightKg: numberOr(targetWeightKg, 65),
+      age: numberOr(age, PROFILE_LIMITS.age.fallback),
+      heightCm: numberOr(heightCm, PROFILE_LIMITS.heightCm.fallback),
+      weightKg: numberOr(weightKg, PROFILE_LIMITS.weightKg.fallback),
+      targetWeightKg: numberOr(targetWeightKg, PROFILE_LIMITS.targetWeightKg.fallback),
     }),
     [age, heightCm, weightKg, targetWeightKg],
   );
@@ -132,12 +122,7 @@ export default function OnboardingPage() {
             <div className="field">
               <label>جنسیت</label>
               <div className="chip-row">
-                {(
-                  [
-                    ["female", "زن"],
-                    ["male", "مرد"],
-                  ] as const
-                ).map(([id, label]) => (
+                {PROFILE_SEX.map(({ id, label }) => (
                   <button
                     key={id}
                     type="button"
@@ -154,8 +139,8 @@ export default function OnboardingPage() {
                 <label htmlFor="age">سن</label>
                 <NumberInput
                   id="age"
-                  min={14}
-                  max={90}
+                  min={PROFILE_LIMITS.age.min}
+                  max={PROFILE_LIMITS.age.max}
                   value={age}
                   onChange={setAge}
                   inputMode="numeric"
@@ -165,8 +150,8 @@ export default function OnboardingPage() {
                 <label htmlFor="height">قد (سانتی‌متر)</label>
                 <NumberInput
                   id="height"
-                  min={120}
-                  max={230}
+                  min={PROFILE_LIMITS.heightCm.min}
+                  max={PROFILE_LIMITS.heightCm.max}
                   value={heightCm}
                   onChange={setHeightCm}
                   inputMode="numeric"
@@ -183,8 +168,8 @@ export default function OnboardingPage() {
                 <label htmlFor="weight">وزن فعلی</label>
                 <NumberInput
                   id="weight"
-                  min={35}
-                  max={250}
+                  min={PROFILE_LIMITS.weightKg.min}
+                  max={PROFILE_LIMITS.weightKg.max}
                   step={0.1}
                   value={weightKg}
                   onChange={setWeightKg}
@@ -195,8 +180,8 @@ export default function OnboardingPage() {
                 <label htmlFor="target">وزن هدف</label>
                 <NumberInput
                   id="target"
-                  min={35}
-                  max={250}
+                  min={PROFILE_LIMITS.targetWeightKg.min}
+                  max={PROFILE_LIMITS.targetWeightKg.max}
                   step={0.1}
                   value={targetWeightKg}
                   onChange={setTargetWeightKg}

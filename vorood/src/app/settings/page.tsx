@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AccountPanel } from "@/components/account/account-panel";
 import { useSync } from "@/components/account/use-sync";
 import { AppShell } from "@/components/app-shell";
@@ -8,13 +9,26 @@ import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
 
 export default function SettingsPage() {
-  const { ready, diaryCount, hasDamagedData } = useVorood();
+  const { ready, profile, diaryCount, hasDamagedData } = useVorood();
   const { owner } = useSync();
 
   if (!ready) return <LoadingScreen message="در حال آماده‌سازی…" />;
 
   return (
     <AppShell title="تنظیمات">
+      {profile ? (
+        <section className="panel">
+          <h2>پروفایل</h2>
+          <p className="muted">
+            {profile.name} · هدف {formatNumberFa(profile.dailyCalorieTarget)} کالری
+          </p>
+          <div className="settings-actions">
+            <Link href="/profile" className="btn btn-ghost btn-block">
+              دیدن و ویرایش پروفایل
+            </Link>
+          </div>
+        </section>
+      ) : null}
       <AccountPanel />
       <section className="panel">
         <h2>اطلاعات این دستگاه</h2>
