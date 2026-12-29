@@ -52,6 +52,37 @@ if (!headerBox || headerBox.width < 380) {
   process.exit(1);
 }
 
+// Profile can be opened from today, edited, and the daily target updates.
+const targetBefore = await page.locator(".panel-hero .stat strong").first().innerText();
+await page.getByRole("link", { name: "پروفایل", exact: true }).click();
+await page.waitForURL("**/profile");
+await page.getByRole("heading", { name: "اطلاعات فعلی" }).waitFor();
+await page.getByText("آزما", { exact: true }).waitFor();
+await page.getByRole("button", { name: "ویرایش اطلاعات" }).click();
+await page.getByLabel("وزن فعلی").fill("82");
+await page.getByRole("button", { name: "ذخیره تغییرات" }).click();
+await page.getByText("پروفایل ذخیره شد").waitFor();
+await page.getByRole("link", { name: "برو به امروز" }).click();
+await page.waitForURL("**/today");
+const targetAfter = await page.locator(".panel-hero .stat strong").first().innerText();
+if (!targetAfter || targetAfter === targetBefore) {
+  console.error("FAIL: today calorie target did not change after profile edit", {
+    targetBefore,
+    targetAfter,
+  });
+  process.exit(1);
+}
+await page.reload({ waitUntil: "networkidle" });
+const targetAfterReload = await page.locator(".panel-hero .stat strong").first().innerText();
+if (targetAfterReload !== targetAfter) {
+  console.error("FAIL: edited calorie target did not survive reload", {
+    targetAfter,
+    targetAfterReload,
+  });
+  process.exit(1);
+}
+await page.screenshot({ path: path.join(outDir, "vorood-profile-target-updated.png") });
+
 // #23: today sections must have vertical gap on mobile
 const todayGaps = await page.evaluate(() => {
   const layout = document.querySelector(".today-layout");

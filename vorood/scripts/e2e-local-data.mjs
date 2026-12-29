@@ -49,7 +49,7 @@ async function addManualMeal(page, name) {
 
 // Data written by the previous build opens unchanged after the update.
 const { page } = await openContext(oldBuild);
-for (const route of ["/today", "/log", "/chat", "/settings"]) {
+for (const route of ["/today", "/log", "/chat", "/settings", "/profile"]) {
   await page.goto(BASE + route, { waitUntil: "networkidle" });
   assert.deepEqual(await readStorage(page), oldBuild, `${route} changed existing data`);
 }

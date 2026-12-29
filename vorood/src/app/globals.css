@@ -786,6 +786,46 @@ textarea {
   border-bottom: none;
 }
 
+.profile-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0.35rem 0 0;
+}
+
+.profile-fact {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.65rem 0.1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.profile-fact:last-child {
+  border-bottom: none;
+  padding-bottom: 0.15rem;
+}
+
+.profile-fact dt {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.profile-fact dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+
+.profile-actions {
+  position: sticky;
+  bottom: calc(4.15rem + env(safe-area-inset-bottom));
+  z-index: 15;
+  padding: 0.7rem 0 0.2rem;
+  background: linear-gradient(to top, var(--fade-solid) 55%, var(--fade-soft));
+}
+
 .meal-head-actions,
 .meal-actions,
 .empty-actions {

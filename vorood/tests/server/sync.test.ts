@@ -178,6 +178,32 @@ describe("diary sync", { skip: skipWithoutDatabase }, () => {
     assert.deepEqual(phone.meals, ["laptop", "phone", "same"]);
   });
 
+  test("editing the profile on one device updates the other", async () => {
+    const { phone, laptop } = await twoDevices();
+    await phone.join();
+    phone.setProfile(PROFILE);
+    await phone.sync();
+    await laptop.join();
+    await laptop.sync();
+    assert.deepEqual(laptop.data.profile, PROFILE);
+
+    const edited = {
+      ...PROFILE,
+      weightKg: 76,
+      targetWeightKg: 72,
+      dailyCalorieTarget: 2140,
+      proteinTargetG: 137,
+      carbTargetG: 210,
+      fatTargetG: 67,
+      updatedAt: "2026-12-29T10:00:00.000Z",
+    };
+    phone.setProfile(edited);
+    await phone.sync();
+    await laptop.sync();
+    assert.deepEqual(laptop.data.profile, edited);
+    assert.equal(phone.data.sync?.profileChange, null);
+  });
+
   test("the profile of the device wins when the user picks it", async () => {
     const { phone, laptopBrowser } = await twoDevices();
     await phone.join();
