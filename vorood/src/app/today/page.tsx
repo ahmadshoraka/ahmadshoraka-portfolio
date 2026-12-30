@@ -83,13 +83,7 @@ export default function TodayPage() {
 
   return (
     <AppShell
-      title={`سلام ${profile.name}`}
-      action={
-        <Link href="/profile" className="link-action topbar-action">
-          پروفایل
-        </Link>
-      }
-    >
+      title={`سلام ${profile.name}`}>
       <div className="today-layout">
         <section className="panel panel-hero calorie-hero" aria-labelledby="today-budget-title">
           <h2 id="today-budget-title" className="sr-only">
