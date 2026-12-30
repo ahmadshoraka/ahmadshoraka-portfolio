@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
+import { FoodSymbol } from "@/components/food-symbol";
 import { Spinner } from "@/components/spinner";
 import { formatNumberFa } from "@/lib/calories";
 import type { FoodItem } from "@/lib/types";
@@ -66,8 +67,9 @@ export const CatalogList = memo(function CatalogList({
           visible.map((food) => {
             const saving = savingId === food.id;
             return (
-              <div key={food.id} className="list-item">
-                <div>
+              <div key={food.id} className="list-item catalog-item">
+                <FoodSymbol name={food.nameFa} category={food.category} />
+                <div className="catalog-copy">
                   <div className="item-title">{food.nameFa}</div>
                   <div className="muted">
                     {food.estimated ? "حدود " : ""}

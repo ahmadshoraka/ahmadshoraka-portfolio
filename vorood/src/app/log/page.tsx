@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
 import { CatalogList } from "@/components/catalog-list";
+import { FoodSymbol } from "@/components/food-symbol";
 import { LoadingScreen } from "@/components/loading-screen";
 import { startNavigationProgress } from "@/components/navigation-progress";
 import { NumberInput, numberOr, type NumberValue } from "@/components/number-input";
@@ -667,8 +668,9 @@ function LogPageInner() {
                   </div>
                 ) : (
                   aiItems.map((s) => (
-                    <div key={s.id} className="list-item">
-                      <div>
+                    <div key={s.id} className="list-item catalog-item">
+                      <FoodSymbol name={s.name} />
+                      <div className="catalog-copy">
                         <div className="item-title">{s.name}</div>
                         <div className="muted">
                           {formatNumberFa(s.calories)} کالری · {s.servingLabel}
