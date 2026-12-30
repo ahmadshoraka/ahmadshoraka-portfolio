@@ -91,10 +91,12 @@ function BrandPendingMark() {
 export function AppShell({
   children,
   title,
+  action,
   variant = "default",
 }: {
   children: ReactNode;
   title?: string;
+  action?: ReactNode;
   variant?: "default" | "chat" | "log";
 }) {
   const pathname = usePathname();
@@ -106,12 +108,13 @@ export function AppShell({
 
   return (
     <div className={frameClass}>
-      <header className="topbar">
+      <header className="topbar topbar-app">
         <Link href="/today" className="brand-mark" aria-label="ورود — صفحه امروز">
           <BrandPendingMark />
         </Link>
         <div className="topbar-end">
           {title ? <p className="topbar-title">{title}</p> : null}
+          {action}
           <Link
             href="/settings"
             className="icon-action"

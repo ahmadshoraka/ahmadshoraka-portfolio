@@ -58,9 +58,11 @@ export const CatalogList = memo(function CatalogList({
             <h3>چیزی پیدا نشد</h3>
             <p className="muted">عبارت دیگری امتحان کن یا از ثبت دستی استفاده کن.</p>
             {onSearchAll ? (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={onSearchAll}>
-                جستجو در همه دسته‌ها
-              </button>
+              <div className="empty-actions">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={onSearchAll}>
+                  جستجو در همه دسته‌ها
+                </button>
+              </div>
             ) : null}
           </div>
         ) : (

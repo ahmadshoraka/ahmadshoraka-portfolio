@@ -171,6 +171,38 @@ textarea {
   margin-inline-end: -0.6rem;
 }
 
+.topbar-app {
+  min-height: 3.15rem;
+  padding: calc(0.42rem + env(safe-area-inset-top)) 1rem 0.48rem;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+}
+
+.topbar-app .topbar-title {
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.topbar-app .topbar-end {
+  max-width: 78%;
+  gap: 0.4rem;
+}
+
+.topbar-action {
+  min-height: 2.15rem;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: var(--leaf-soft);
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+.page-main:has(.today-layout) {
+  padding-top: 0.55rem;
+}
+
 .save-warning {
   flex-shrink: 0;
   margin: 0.75rem 0 0;
@@ -834,6 +866,88 @@ textarea {
   margin-top: .45rem;
 }
 
+.meal-actions {
+  position: relative;
+  margin-top: 0;
+  gap: 0;
+  flex-wrap: nowrap;
+}
+
+.meal-item {
+  position: relative;
+  z-index: 0;
+}
+
+.meal-item:has(.meal-menu) {
+  z-index: 8;
+}
+
+.meal-actions .icon-action {
+  color: var(--ink-soft);
+  border-radius: 999px;
+}
+
+.meal-actions .icon-action[aria-expanded="true"] {
+  background: var(--leaf-soft);
+  color: var(--brand);
+}
+
+.meal-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 0.2rem);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  min-width: 8.6rem;
+  padding: 0.28rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-strong);
+  box-shadow: 0 14px 32px rgba(50, 58, 42, 0.16);
+}
+
+.meal-menu.is-up {
+  top: auto;
+  bottom: calc(100% + 0.2rem);
+}
+
+.meal-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0.35rem 0.8rem;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.meal-menu-item.danger {
+  color: var(--danger);
+}
+
+.meal-menu-item:hover,
+.meal-menu-item:focus-visible {
+  background: var(--leaf-soft);
+}
+
+.meal-menu-item.danger:hover,
+.meal-menu-item.danger:focus-visible {
+  background: rgba(179, 58, 45, 0.1);
+}
+
+.meal-menu-item:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 1px;
+}
+
 .icon-action {
   position: relative;
   display: inline-flex;
@@ -1020,15 +1134,36 @@ textarea {
   padding-bottom: 0.25rem;
 }
 
-/* Form tabs: match onboarding — fields in a card, actions outside at bottom. */
+/* Form tabs stay in the same card as catalog, with aligned fields and actions. */
 .log-panel.log-form-mode {
   gap: 0.55rem;
-  border: none;
+}
+
+.log-form-intro {
+  margin-top: 0.15rem;
+}
+
+.log-form-intro h2 {
+  margin: 0 0 0.2rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.log-form-intro .muted {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+}
+
+.log-form-mode .form-panel {
+  gap: 0.75rem;
+  padding: 0;
   background: transparent;
   box-shadow: none;
-  backdrop-filter: none;
-  padding: 0;
-  border-radius: 0;
+}
+
+.log-form-mode .form-panel .field {
+  margin-bottom: 0;
 }
 
 .log-form-body {
@@ -1042,8 +1177,8 @@ textarea {
 }
 
 .log-form-body .form-panel {
-  box-shadow: var(--shadow-soft);
-  background: var(--surface);
+  box-shadow: none;
+  background: transparent;
 }
 
 .log-form-actions {
@@ -1052,10 +1187,8 @@ textarea {
   z-index: 15;
   width: 100%;
   margin-inline: 0;
-  padding: 0.75rem 0 calc(0.2rem + env(safe-area-inset-bottom));
-  background: linear-gradient(to top,
-      var(--fade-solid) 55%,
-      var(--fade-soft));
+  padding: 0.55rem 0 0.15rem;
+  background: linear-gradient(to top, var(--surface) 70%, transparent);
   border-top: none;
 }
 
@@ -1332,8 +1465,16 @@ textarea {
 }
 
 .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
   padding: 0.7rem 0.6rem 0.55rem;
+}
+
+.empty-state .empty-actions {
+  margin-top: 0.75rem;
+  justify-content: center;
 }
 
 .empty-orb {
@@ -1744,6 +1885,11 @@ textarea {
     grid-column: 1;
   }
 
+  .topbar-app {
+    min-height: 3.35rem;
+    padding-block: calc(0.55rem + env(safe-area-inset-top)) 0.6rem;
+  }
+
   .today-layout .today-macros {
     grid-column: 2;
   }
@@ -1865,9 +2011,7 @@ textarea {
     width: min(40rem, 100%);
     margin-inline: auto;
     padding: 0.85rem 0 0.35rem;
-    background: linear-gradient(to top,
-        var(--fade-solid) 55%,
-        var(--fade-soft));
+    background: linear-gradient(to top, var(--surface) 70%, transparent);
   }
 
   .page-main:has(.today-layout) {
@@ -1894,16 +2038,7 @@ textarea {
   background: transparent;
   box-shadow: none;
   padding-inline: 0.15rem;
-}
-
-.calorie-hero .section-head {
-  margin-bottom: 0.2rem;
-}
-
-.calorie-hero .section-head h2 {
-  font-size: 0.92rem;
-  font-weight: 500;
-  color: var(--ink-soft);
+  padding-top: 0.35rem;
 }
 
 .calorie-ring {
@@ -2026,9 +2161,8 @@ textarea {
   white-space: nowrap;
 }
 
-.meal-actions {
-  margin-top: 0;
-  gap: 0;
+.meal-item .meal-copy .item-title {
+  overflow-wrap: anywhere;
 }
 
 .food-symbol {
@@ -2048,13 +2182,12 @@ textarea {
 }
 
 .today-empty {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  column-gap: 0.75rem;
-  row-gap: 0.55rem;
-  text-align: start;
-  padding: 0.65rem 0.75rem 0.7rem;
+  gap: 0.55rem;
+  text-align: center;
+  padding: 1.05rem 0.9rem 1rem;
   margin-top: 0.15rem;
   border-radius: var(--radius-sm);
   background: var(--stat-bg);
@@ -2062,6 +2195,7 @@ textarea {
 
 .today-empty-copy {
   min-width: 0;
+  max-width: 28ch;
 }
 
 .today-empty h3 {
@@ -2073,20 +2207,19 @@ textarea {
 .today-empty p {
   margin: 0;
   font-size: 0.82rem;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .today-empty .empty-actions {
-  grid-column: 1 / -1;
-  margin-top: 0;
-  justify-content: flex-start;
+  margin-top: 0.15rem;
+  justify-content: center;
 }
 
 .empty-plate {
   display: block;
-  width: 3.4rem;
+  width: 4.4rem;
   height: auto;
-  margin: 0;
+  margin: 0 auto;
 }
 
 .empty-plate-shadow {
@@ -2152,11 +2285,12 @@ textarea {
 
 @media (max-width: 390px) {
   .meal-item {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0.45rem 0.5rem;
   }
 
-  .meal-actions {
-    grid-column: 2 / -1;
-    justify-content: flex-start;
+  .calorie-pill {
+    padding-inline: 0.5rem;
+    font-size: 0.74rem;
   }
 }
