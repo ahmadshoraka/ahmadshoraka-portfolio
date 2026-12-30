@@ -15,11 +15,12 @@ const NAV = [
     label: "امروز",
     icon: (
       <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+        <circle cx="12" cy="12" r="3.4" fill="currentColor" />
         <path
-          d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-8.5Z"
+          d="M12 3.6v2.1M12 18.3v2.1M3.6 12h2.1M18.3 12h2.1M6.1 6.1l1.5 1.5M16.4 16.4l1.5 1.5M17.9 6.1l-1.5 1.5M7.6 16.4l-1.5 1.5"
           stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
+          strokeWidth="1.7"
+          strokeLinecap="round"
         />
       </svg>
     ),
@@ -30,12 +31,11 @@ const NAV = [
     icon: (
       <svg viewBox="0 0 24 24" fill="none" aria-hidden>
         <path
-          d="M12 5v14M5 12h14"
+          d="M12 6.2v11.6M6.2 12h11.6"
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="1.9"
           strokeLinecap="round"
         />
-        <circle cx="12" cy="12" r="8.25" stroke="currentColor" strokeWidth="1.8" />
       </svg>
     ),
   },
@@ -45,11 +45,14 @@ const NAV = [
     icon: (
       <svg viewBox="0 0 24 24" fill="none" aria-hidden>
         <path
-          d="M5 16.5V8.8A3.8 3.8 0 0 1 8.8 5h6.4A3.8 3.8 0 0 1 19 8.8v4.4a3.8 3.8 0 0 1-3.8 3.8H9l-4 3v-3.5Z"
+          d="M6.2 16.2V9.1A3.4 3.4 0 0 1 9.6 5.7h4.8A3.4 3.4 0 0 1 17.8 9.1v3.6a3.4 3.4 0 0 1-3.4 3.4H10l-3.8 2.6v-2.5Z"
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="1.7"
           strokeLinejoin="round"
         />
+        <circle cx="10" cy="11" r="0.85" fill="currentColor" />
+        <circle cx="12.6" cy="11" r="0.85" fill="currentColor" />
+        <circle cx="15.2" cy="11" r="0.85" fill="currentColor" />
       </svg>
     ),
   },

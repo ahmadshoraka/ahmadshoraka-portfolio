@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
+import { CalorieRing } from "@/components/calorie-ring";
+import { EmptyPlate } from "@/components/empty-plate";
+import { FoodSymbol } from "@/components/food-symbol";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
@@ -54,7 +57,6 @@ export default function TodayPage() {
     100,
     Math.round((eatenCalories / Math.max(1, profile.dailyCalorieTarget)) * 100),
   );
-  const showMacros = profile.level !== "beginner";
 
   function copyMealsFromYesterday() {
     if (copying || entriesYesterday.length === 0) return;
@@ -88,14 +90,20 @@ export default function TodayPage() {
   return (
     <AppShell title={`سلام ${profile.name}`}>
       <div className="today-layout">
-        <section className="panel panel-hero">
+        <section className="panel panel-hero calorie-hero">
           <div className="section-head">
             <h2>بودجه کالری امروز</h2>
             <Link href="/profile" className="link-action">
               پروفایل
             </Link>
           </div>
-          <div className="stat-row">
+          <CalorieRing
+            eaten={eatenCalories}
+            target={profile.dailyCalorieTarget}
+            remaining={remainingCalories}
+            overBudget={overBudget}
+          />
+          <div className="stat-row calorie-stats">
             <div className="stat">
               <strong>{formatNumberFa(profile.dailyCalorieTarget)}</strong>
               <span>هدف</span>
@@ -113,7 +121,6 @@ export default function TodayPage() {
           </div>
           <div
             className={overBudget ? "progress over" : "progress"}
-            style={{ marginTop: "0.9rem" }}
             aria-hidden
           >
             <span style={{ width: `${ratio}%` }} />
@@ -125,31 +132,29 @@ export default function TodayPage() {
           </p>
         </section>
 
-        {showMacros ? (
-          <section className="panel today-macros">
-            <h2>ماکرو امروز</h2>
-            <div className="stat-row">
-              <div className="stat">
-                <strong>
-                  {formatNumberFa(eatenProteinG)}/{formatNumberFa(profile.proteinTargetG)}
-                </strong>
-                <span>پروتئین</span>
-              </div>
-              <div className="stat">
-                <strong>
-                  {formatNumberFa(eatenCarbG)}/{formatNumberFa(profile.carbTargetG)}
-                </strong>
-                <span>کرب</span>
-              </div>
-              <div className="stat">
-                <strong>
-                  {formatNumberFa(eatenFatG)}/{formatNumberFa(profile.fatTargetG)}
-                </strong>
-                <span>چربی</span>
-              </div>
+        <section className="panel today-macros">
+          <h2>ماکرو امروز</h2>
+          <div className="stat-row">
+            <div className="stat">
+              <strong>
+                {formatNumberFa(eatenProteinG)}/{formatNumberFa(profile.proteinTargetG)}
+              </strong>
+              <span>پروتئین</span>
             </div>
-          </section>
-        ) : null}
+            <div className="stat">
+              <strong>
+                {formatNumberFa(eatenCarbG)}/{formatNumberFa(profile.carbTargetG)}
+              </strong>
+              <span>کرب</span>
+            </div>
+            <div className="stat">
+              <strong>
+                {formatNumberFa(eatenFatG)}/{formatNumberFa(profile.fatTargetG)}
+              </strong>
+              <span>چربی</span>
+            </div>
+          </div>
+        </section>
 
         <section className="panel today-meals">
           <div className="section-head">
@@ -173,21 +178,23 @@ export default function TodayPage() {
                   )}
                 </button>
               ) : null}
-              <Link href="/log" className="link-action">
+              <Link href="/log" className="link-action meal-add-link">
                 + ثبت غذا
               </Link>
             </div>
           </div>
           {copyNote ? <p className="muted meal-copy-note">{copyNote}</p> : null}
           {entriesToday.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-orb" aria-hidden />
-              <h3>هنوز وعده‌ای ثبت نشده</h3>
-              <p className="muted">
-                {entriesYesterday.length > 0
-                  ? "می‌توانی وعده‌های دیروز را کپی کنی یا اولین غذا را ثبت کنی."
-                  : "اولین غذا را اضافه کن تا بودجه امروز زنده شود."}
-              </p>
+            <div className="empty-state today-empty">
+              <EmptyPlate />
+              <div className="today-empty-copy">
+                <h3>هنوز وعده‌ای ثبت نشده</h3>
+                <p className="muted">
+                  {entriesYesterday.length > 0
+                    ? "می‌توانی وعده‌های دیروز را کپی کنی یا اولین غذا را ثبت کنی."
+                    : "اولین غذا را اضافه کن تا بودجه امروز زنده شود."}
+                </p>
+              </div>
               <div className="empty-actions">
                 {entriesYesterday.length > 0 ? (
                   <button
@@ -216,15 +223,22 @@ export default function TodayPage() {
             </div>
           ) : (
             <div className="list">
-              {entriesToday.map((e) => (
-                <div key={e.id} className="list-item meal-item">
-                  <div>
+              {entriesToday.map((e, index) => (
+                <div
+                  key={e.id}
+                  className="list-item meal-item"
+                  style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
+                >
+                  <FoodSymbol name={e.name} />
+                  <div className="meal-copy">
                     <div className="item-title">{e.name}</div>
                     <div className="muted">
-                      {formatNumberFa(e.calories)} کالری
                       <span className="badge">{sourceLabel(e.source)}</span>
                     </div>
                   </div>
+                  <span className="calorie-pill">
+                    {formatNumberFa(e.calories)} کالری
+                  </span>
                   <div className="meal-actions">
                     <Link
                       href={`/log?edit=${encodeURIComponent(e.id)}`}
