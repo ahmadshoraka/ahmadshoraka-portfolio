@@ -370,15 +370,15 @@ function LogPageInner() {
           ) : null}
 
           {tab === "manual" ? (
-            <div className="form-intro">
-              <h2>ثبت دستی</h2>
+            <div className="form-intro log-form-intro">
+              <h2 className="sr-only">ثبت دستی</h2>
               <p className="muted">نام و کالری را خودت وارد کن.</p>
             </div>
           ) : null}
 
           {tab === "ingredients" ? (
-            <div className="form-intro">
-              <h2>از روی مواد</h2>
+            <div className="form-intro log-form-intro">
+              <h2 className="sr-only">از روی مواد</h2>
               <p className="muted">
                 مواد را خط‌به‌خط بنویس؛ مقدار تقریبی هم می‌توانی بگذاری.
               </p>
@@ -411,7 +411,7 @@ function LogPageInner() {
         {tab === "manual" ? (
           <>
             <div className="form-screen-body log-form-body">
-              <form id="manual-form" className="panel form-panel" onSubmit={submitManual}>
+              <form id="manual-form" className="form-panel" onSubmit={submitManual}>
                 <div className="field">
                   <label htmlFor="mname">نام غذا</label>
                   <input
@@ -499,7 +499,7 @@ function LogPageInner() {
         {tab === "ingredients" ? (
           <>
             <div className="form-screen-body log-form-body">
-              <div className="panel form-panel">
+              <div className="form-panel">
                 <div className="field">
                   <label htmlFor="iname">نام وعده (اختیاری)</label>
                   <input

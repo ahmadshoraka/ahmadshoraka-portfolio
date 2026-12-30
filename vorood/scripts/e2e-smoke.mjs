@@ -155,11 +155,18 @@ await page.locator("#ename").fill("ناهار تست مواد");
 await page.screenshot({ path: path.join(outDir, "vorood-ingredients-estimate.png") });
 await page.locator(".log-form-actions").getByRole("button", { name: "ثبت این وعده" }).click();
 await page.waitForURL("**/today");
-const ingredientsBadge = page.locator(".list-item").filter({ hasText: "ناهار تست مواد" });
-await ingredientsBadge.waitFor({ timeout: 5000 });
-const hasIngredientsSource = await ingredientsBadge.locator(".badge").filter({ hasText: "مواد" }).count();
-if (!hasIngredientsSource) {
-  console.error("FAIL: ingredients entry not saved with مواد badge");
+const ingredientsMeal = page.locator(".list-item").filter({ hasText: "ناهار تست مواد" });
+await ingredientsMeal.waitFor({ timeout: 5000 });
+const ingredientsSource = await page.evaluate(() => {
+  const diary = JSON.parse(localStorage.getItem("vorood.diary.v1") || "[]");
+  return diary.find((entry) => entry.name === "ناهار تست مواد")?.source ?? null;
+});
+if (ingredientsSource !== "ingredients") {
+  console.error("FAIL: ingredients entry not saved with ingredients source", ingredientsSource);
+  process.exit(1);
+}
+if (await ingredientsMeal.locator(".badge").count()) {
+  console.error("FAIL: today meal row still shows a category chip");
   process.exit(1);
 }
 await page.screenshot({ path: path.join(outDir, "vorood-ingredients-saved.png") });
@@ -273,7 +280,8 @@ await page.screenshot({
 });
 
 // #7: edit opens the matching log tab, then copy yesterday's meals onto today
-await page.getByRole("link", { name: "ویرایش تخم‌مرغ آب‌پز" }).click();
+await page.getByRole("button", { name: "کارهای تخم‌مرغ آب‌پز" }).click();
+await page.getByRole("menuitem", { name: "ویرایش تخم‌مرغ آب‌پز" }).click();
 await page.waitForURL(/\/log\?edit=/);
 await page.getByRole("tab", { name: "کاتالوگ", selected: true }).waitFor({ timeout: 5000 });
 await page.getByText("در حال ویرایش").waitFor({ timeout: 5000 });

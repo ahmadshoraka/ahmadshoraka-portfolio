@@ -8,6 +8,7 @@ import { CalorieRing } from "@/components/calorie-ring";
 import { EmptyPlate } from "@/components/empty-plate";
 import { FoodSymbol } from "@/components/food-symbol";
 import { LoadingScreen } from "@/components/loading-screen";
+import { MealActions } from "@/components/meal-actions";
 import { Spinner } from "@/components/spinner";
 import { useVorood } from "@/components/vorood-provider";
 import { formatNumberFa } from "@/lib/calories";
@@ -16,13 +17,6 @@ function levelLabel(level: string): string {
   if (level === "beginner") return "مبتدی";
   if (level === "intermediate") return "متوسط";
   return "حرفه‌ای";
-}
-
-function sourceLabel(source: string): string {
-  if (source === "manual") return "دستی";
-  if (source === "catalog") return "کاتالوگ";
-  if (source === "ingredients") return "مواد";
-  return "AI";
 }
 
 export default function TodayPage() {
@@ -88,15 +82,19 @@ export default function TodayPage() {
   }
 
   return (
-    <AppShell title={`سلام ${profile.name}`}>
+    <AppShell
+      title={`سلام ${profile.name}`}
+      action={
+        <Link href="/profile" className="link-action topbar-action">
+          پروفایل
+        </Link>
+      }
+    >
       <div className="today-layout">
-        <section className="panel panel-hero calorie-hero">
-          <div className="section-head">
-            <h2>بودجه کالری امروز</h2>
-            <Link href="/profile" className="link-action">
-              پروفایل
-            </Link>
-          </div>
+        <section className="panel panel-hero calorie-hero" aria-labelledby="today-budget-title">
+          <h2 id="today-budget-title" className="sr-only">
+            بودجه کالری امروز
+          </h2>
           <CalorieRing
             eaten={eatenCalories}
             target={profile.dailyCalorieTarget}
@@ -232,66 +230,17 @@ export default function TodayPage() {
                   <FoodSymbol name={e.name} />
                   <div className="meal-copy">
                     <div className="item-title">{e.name}</div>
-                    <div className="muted">
-                      <span className="badge">{sourceLabel(e.source)}</span>
-                    </div>
                   </div>
                   <span className="calorie-pill">
                     {formatNumberFa(e.calories)} کالری
                   </span>
-                  <div className="meal-actions">
-                    <Link
-                      href={`/log?edit=${encodeURIComponent(e.id)}`}
-                      className="icon-action"
-                      aria-label={`ویرایش ${e.name}`}
-                      title="ویرایش"
-                      data-tooltip="ویرایش"
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" aria-hidden>
-                        <path
-                          d="M5 19h3.2L18.4 8.8a1.8 1.8 0 0 0 0-2.55l-.65-.65a1.8 1.8 0 0 0-2.55 0L5 15.8V19Z"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinejoin="round"
-                        />
-                        <path
-                          d="M13.5 7.5 16.5 10.5"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </Link>
-                    <button
-                      type="button"
-                      className={deletingId === e.id ? "icon-action danger is-busy" : "icon-action danger"}
-                      aria-label={`حذف ${e.name}`}
-                      title="حذف"
-                      data-tooltip="حذف"
-                      disabled={Boolean(deletingId)}
-                      aria-busy={deletingId === e.id}
-                      onClick={() => deleteMeal(e.id)}
-                    >
-                      {deletingId === e.id ? (
-                        <Spinner size="sm" />
-                      ) : (
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden>
-                          <path
-                            d="M6 8h12M9.5 8V6.8A1.8 1.8 0 0 1 11.3 5h1.4A1.8 1.8 0 0 1 14.5 6.8V8M9 11.5v5M12 11.5v5M15 11.5v5"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                          />
-                          <path
-                            d="M7.5 8 8.2 18.2A1.8 1.8 0 0 0 10 20h4a1.8 1.8 0 0 0 1.8-1.8L16.5 8"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
+                  <MealActions
+                    name={e.name}
+                    editHref={`/log?edit=${encodeURIComponent(e.id)}`}
+                    deleting={deletingId === e.id}
+                    disabled={Boolean(deletingId)}
+                    onDelete={() => deleteMeal(e.id)}
+                  />
                 </div>
               ))}
             </div>

@@ -145,7 +145,8 @@ try {
   await until("laptop has it", async () => (await names(laptop)).includes("املت بی‌اینترنت"));
 
   // Deleting on one device deletes on the other.
-  await laptop.getByRole("button", { name: "حذف املت بی‌اینترنت" }).click();
+  await laptop.getByRole("button", { name: "کارهای املت بی‌اینترنت" }).click();
+  await laptop.getByRole("menuitem", { name: "حذف املت بی‌اینترنت" }).click();
   await until("deleted here", async () => !(await names(laptop)).includes("املت بی‌اینترنت"));
   await until("deletion is sent", async () => (await stored(laptop, "sync")).outbox.length === 0);
   await phone.reload({ waitUntil: "networkidle" });
